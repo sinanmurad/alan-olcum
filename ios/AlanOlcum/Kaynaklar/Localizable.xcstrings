@@ -1,162 +1,42 @@
 {
   "sourceLanguage": "tr",
   "strings": {
-    "Yeni ölçüm": {
+    "%lld nokta · çevre %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New measurement"
+            "value": "%lld points · perimeter %@"
           }
         }
       }
     },
-    "Tasarımı alana yerleştir": {
+    "1 · ChatGPT": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Place design on site"
+            "value": "1 · ChatGPT"
           }
         }
       }
     },
-    "Ölçüm: nişangâhı noktaya getir, \"Nokta ekle\"ye bas. Ölçüler anında görünür; arka planda kayıt alınır.": {
+    "2 · Yüksek objeler": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Measure: aim the reticle at a point and tap \"Add point\". Measurements appear instantly; the scan is recorded in the background."
+            "value": "2 · Tall objects"
           }
         }
       }
     },
-    "Kayıtlı ölçümler": {
+    "3 · Metraj": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved measurements"
-          }
-        }
-      }
-    },
-    "Henüz kayıtlı ölçüm yok.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No saved measurements yet."
-          }
-        }
-      }
-    },
-    "Gönder": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share"
-          }
-        }
-      }
-    },
-    "Alan Ölçüm": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Site Measure"
-          }
-        }
-      }
-    },
-    "Hata": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Error"
-          }
-        }
-      }
-    },
-    "Tamam": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        }
-      }
-    },
-    "Takip kullanılamıyor": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tracking unavailable"
-          }
-        }
-      }
-    },
-    "Daha yavaş hareket et": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move more slowly"
-          }
-        }
-      }
-    },
-    "Yüzeyde yeterli doku yok; ışığı artır ya da başka açıdan bak": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not enough surface detail; add light or try another angle"
-          }
-        }
-      }
-    },
-    "Telefonu yavaşça gezdir": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move your phone slowly"
-          }
-        }
-      }
-    },
-    "Takip sınırlı": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tracking limited"
-          }
-        }
-      }
-    },
-    "Yüzey aranıyor: telefonu yavaşça gezdir": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Looking for a surface: move your phone slowly"
-          }
-        }
-      }
-    },
-    "Ölçümü kaydet": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save measurement"
+            "value": "3 · Quantities"
           }
         }
       }
@@ -171,52 +51,12 @@
         }
       }
     },
-    "Kaydet": {
+    "Ahşap deck": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save"
-          }
-        }
-      }
-    },
-    "Vazgeç": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel"
-          }
-        }
-      }
-    },
-    "Kapat": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
-          }
-        }
-      }
-    },
-    "Nokta ekle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add point"
-          }
-        }
-      }
-    },
-    "%lld nokta · çevre %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld points · perimeter %@"
+            "value": "Timber deck"
           }
         }
       }
@@ -231,72 +71,152 @@
         }
       }
     },
-    "Kot farkı %@": {
+    "Alan Ölçüm": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Height difference %@"
+            "value": "Site Measure"
           }
         }
       }
     },
-    "Kayıt: %lld kare": {
+    "Atla": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording: %lld frames"
+            "value": "Skip"
           }
         }
       }
     },
-    "Tasarım dosyası yüklenemedi": {
+    "Aydınlatma": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load the design file"
+            "value": "Lighting"
           }
         }
       }
     },
-    "İkinci nokta köşeye çok yakın; kenar boyunca biraz daha uzağı işaretle": {
+    "Aydınlatma direği": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The second point is too close to the corner; aim further along the edge"
+            "value": "Lamp post"
           }
         }
       }
     },
-    "Nişangâhı tasarımın başlangıç köşesine getir (kırmızı direk buraya oturur).": {
+    "Ağaç": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aim the reticle at the design's starting corner (the red post goes here)."
+            "value": "Tree"
           }
         }
       }
     },
-    "Şimdi aynı kenar boyunca birkaç metre ileriye nişan al: tasarımın uzun kenarı bu yöne uzanır.": {
+    "Bank": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Now aim a few metres further along the same edge: the design's long side runs this way."
+            "value": "Bench"
           }
         }
       }
     },
-    "Tasarım gerçek ölçüsünde yerleşti. Yanlış tarafa düştüyse döndür.": {
+    "Beton": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The design is placed at true scale. If it's on the wrong side, rotate it."
+            "value": "Concrete"
+          }
+        }
+      }
+    },
+    "Bilgi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info"
+          }
+        }
+      }
+    },
+    "Bitki": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plant"
+          }
+        }
+      }
+    },
+    "Bitki tarhı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planting bed"
+          }
+        }
+      }
+    },
+    "Bolar (yer lambası)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bollard light"
+          }
+        }
+      }
+    },
+    "Bu ölçümde fotoğraf yok. Yeni ölçümde kamera düğmesiyle alanı ChatGPT'ye vereceğin açılardan çek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This survey has no photos. In a new survey, use the camera button to shoot the site from the angles you'll give to ChatGPT."
+          }
+        }
+      }
+    },
+    "Bu ölçümün dünya haritası yok; konsept doğru yere oturamaz. Yeni ölçümle dene.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This survey has no world map; the concept cannot be placed correctly. Try with a new survey."
+          }
+        }
+      }
+    },
+    "Daha yavaş hareket et": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move more slowly"
+          }
+        }
+      }
+    },
+    "Dokunduğun yer ölçülen alanın içinde değil. Objenin zemine değdiği noktaya dokun.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That spot is outside the surveyed area. Tap where the object touches the ground."
           }
         }
       }
@@ -311,12 +231,302 @@
         }
       }
     },
-    "Yeniden yerleştir": {
+    "Dışa aktar": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Place again"
+            "value": "Export"
+          }
+        }
+      }
+    },
+    "Ekle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
+    "Fotoğraf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo"
+          }
+        }
+      }
+    },
+    "Fotoğraf yükleniyor…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading photo…"
+          }
+        }
+      }
+    },
+    "Fotoğrafta görünmeyen alan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Area not visible in photo"
+          }
+        }
+      }
+    },
+    "Fotoğrafı ChatGPT'ye gönder, ürettiğin konsepti geri yükle. \"Sahada göster\" ile konsept ve objeler gerçek yerlerine oturur; ölçümü yaptığın yerden başla.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send the photo to ChatGPT and upload the concept you create. \"Show on site\" places the concept and objects in their real positions; start where you did the survey."
+          }
+        }
+      }
+    },
+    "Fotoğrafı paylaş (ChatGPT'ye gönder)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share photo (send to ChatGPT)"
+          }
+        }
+      }
+    },
+    "Gönder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share"
+          }
+        }
+      }
+    },
+    "Görsel okunamadı.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the image."
+          }
+        }
+      }
+    },
+    "Hafriyat / dolgu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cut / fill"
+          }
+        }
+      }
+    },
+    "Hafriyat için şeklin kapalı olması gerekir.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cut/fill needs a closed boundary."
+          }
+        }
+      }
+    },
+    "Hata": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        }
+      }
+    },
+    "Hazırlanıyor…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing…"
+          }
+        }
+      }
+    },
+    "Hedef kot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target level"
+          }
+        }
+      }
+    },
+    "Henüz kayıtlı ölçüm yok.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved measurements yet."
+          }
+        }
+      }
+    },
+    "Her renk grubuna malzemesini seç. Aynı malzemeyi birden çok gruba verebilirsin; toplamlar birleşir. Gölge veya gökyüzü gibi grupları \"Yok say\" yap.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a material for each colour group. You can give the same material to several groups; totals are merged. Set groups like shadow or sky to \"Ignore\"."
+          }
+        }
+      }
+    },
+    "Hizalanıyor…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aligning…"
+          }
+        }
+      }
+    },
+    "Kapat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "Kaydet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Kayıt: %lld kare": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording: %lld frames"
+          }
+        }
+      }
+    },
+    "Kayıtlı ölçümler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved measurements"
+          }
+        }
+      }
+    },
+    "Konsept": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concept"
+          }
+        }
+      }
+    },
+    "Konsept fotoğrafa otomatik hizalanamadı; boyutu eşitlendi. ChatGPT'den aynı açıyı koruyan bir görsel istersen daha iyi oturur.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The concept could not be aligned automatically; its size was matched. Ask ChatGPT to keep the same viewpoint for a better fit."
+          }
+        }
+      }
+    },
+    "Konsept inceleniyor…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysing concept…"
+          }
+        }
+      }
+    },
+    "Konsept işlenemedi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not process the concept."
+          }
+        }
+      }
+    },
+    "Konseptteki renk grupları": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colour groups in the concept"
+          }
+        }
+      }
+    },
+    "Kot farkı %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Height difference %@"
+          }
+        }
+      }
+    },
+    "Kot noktası ekle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add level point"
+          }
+        }
+      }
+    },
+    "Kotlu plan (DXF, AutoCAD)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Levelled plan (DXF, AutoCAD)"
+          }
+        }
+      }
+    },
+    "Kotlu plan (PDF)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Levelled plan (PDF)"
           }
         }
       }
@@ -331,12 +541,762 @@
         }
       }
     },
+    "Lavanta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lavender"
+          }
+        }
+      }
+    },
+    "Malzeme sınırları": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Material edges"
+          }
+        }
+      }
+    },
+    "Malzemeler ve metraj": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Materials and quantities"
+          }
+        }
+      }
+    },
+    "Mazı / servi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thuja / cypress"
+          }
+        }
+      }
+    },
+    "Metraj": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantities"
+          }
+        }
+      }
+    },
+    "Metraj için sınırın kapalı olması gerekir.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantities need a closed boundary."
+          }
+        }
+      }
+    },
+    "Metraj listesini paylaş (CSV)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share quantity list (CSV)"
+          }
+        }
+      }
+    },
+    "Mevcut hali": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current"
+          }
+        }
+      }
+    },
+    "Mobilya": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Furniture"
+          }
+        }
+      }
+    },
+    "Nişangâhı tasarımın başlangıç köşesine getir (kırmızı direk buraya oturur).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aim the reticle at the design's starting corner (the red post goes here)."
+          }
+        }
+      }
+    },
+    "Nişangâhın önünde engel var (duvar/mobilya). Nokta zemine indirildi; köşeyi görebildiğin yerden işaretle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something is in front of the reticle (wall/furniture). The point was dropped to the ground; mark the corner from where you can see it."
+          }
+        }
+      }
+    },
+    "Nokta ekle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add point"
+          }
+        }
+      }
+    },
+    "Obje": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Object"
+          }
+        }
+      }
+    },
+    "Obje seç": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose object"
+          }
+        }
+      }
+    },
+    "Obje yerleştir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place objects"
+          }
+        }
+      }
+    },
+    "Obje yerleştir açıkken konsept görselde ağacın, pergolanın… dibine (zemine değdiği yere) dokun. Yeri ölçülen araziden hesaplanır.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With Place objects on, tap the base of the tree, pergola… (where it touches the ground) in the concept. Its position is computed from the surveyed terrain."
+          }
+        }
+      }
+    },
+    "Palmiye": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palm"
+          }
+        }
+      }
+    },
+    "Pergola (3×3 m)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergola (3×3 m)"
+          }
+        }
+      }
+    },
+    "Plan, PDF/DXF, hafriyat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan, PDF/DXF, cut/fill"
+          }
+        }
+      }
+    },
+    "Saha tanındı, ama gösterilecek konsept ya da obje yok.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site recognised, but there is no concept or object to show."
+          }
+        }
+      }
+    },
+    "Saha tanındı. Etrafta dolaşabilirsin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site recognised. You can walk around."
+          }
+        }
+      }
+    },
+    "Sahada göster (AR)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show on site (AR)"
+          }
+        }
+      }
+    },
+    "Sahayı tanıyor: ölçüm yaptığın yerde dur, telefonu yavaşça etrafa gezdir.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognising the site: stand where you surveyed and slowly look around."
+          }
+        }
+      }
+    },
+    "Saksıda bitki": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potted plant"
+          }
+        }
+      }
+    },
+    "Sonraki köşeye git. Kapatmak için ilk noktaya dön.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to the next corner. Return to the first point to close."
+          }
+        }
+      }
+    },
+    "Su / havuz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water / pool"
+          }
+        }
+      }
+    },
+    "Sıfır noktası (±0.00)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum (±0.00)"
+          }
+        }
+      }
+    },
+    "Sıfır noktası işaretlenmemiş: P1 ±0.00 sayıldı.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No datum marked: P1 is taken as ±0.00."
+          }
+        }
+      }
+    },
+    "Sıfır noktasını işaretle: kapı eşiği ya da sabit bir nokta (rögar kapağı, bahçe kapısı). Yoksa \"Atla\".": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark the datum: the door threshold or a fixed point (manhole cover, garden gate). Otherwise \"Skip\"."
+          }
+        }
+      }
+    },
+    "Sınırın ilk köşesini işaretle (zemine).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark the first boundary corner (on the ground)."
+          }
+        }
+      }
+    },
+    "Takip kullanılamıyor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracking unavailable"
+          }
+        }
+      }
+    },
+    "Takip sınırlı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracking limited"
+          }
+        }
+      }
+    },
+    "Tam kayıt (büyük)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full record (large)"
+          }
+        }
+      }
+    },
+    "Tamam": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Tasarım dosyası yüklenemedi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the design file"
+          }
+        }
+      }
+    },
+    "Tasarım gerçek ölçüsünde yerleşti. Yanlış tarafa düştüyse döndür.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The design is placed at true scale. If it's on the wrong side, rotate it."
+          }
+        }
+      }
+    },
+    "Tasarımı alana yerleştir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place design on site"
+          }
+        }
+      }
+    },
+    "Taş / döşeme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stone / paving"
+          }
+        }
+      }
+    },
+    "Telefonu yavaşça gezdir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move your phone slowly"
+          }
+        }
+      }
+    },
+    "Toprak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soil"
+          }
+        }
+      }
+    },
+    "Vazgeç": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Yapraklı ağaç": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deciduous tree"
+          }
+        }
+      }
+    },
+    "Yapı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structure"
+          }
+        }
+      }
+    },
+    "Yeni ölçüm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New measurement"
+          }
+        }
+      }
+    },
+    "Yeniden yerleştir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place again"
+          }
+        }
+      }
+    },
+    "Yok say": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore"
+          }
+        }
+      }
+    },
     "Yön burası": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Direction here"
+          }
+        }
+      }
+    },
+    "Yüzey aranıyor: telefonu yavaşça gezdir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for a surface: move your phone slowly"
+          }
+        }
+      }
+    },
+    "Yüzeyde yeterli doku yok; ışığı artır ya da başka açıdan bak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough surface detail; add light or try another angle"
+          }
+        }
+      }
+    },
+    "Zemin, ölçülen köşe ve kot noktalarından tahmin edilir (25 cm ızgara). Ne kadar çok kot noktası, o kadar doğru sonuç: çukur, tümsek ve eğim değişimlerini işaretle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ground is estimated from surveyed corners and level points (25 cm grid). More level points give better results: mark dips, mounds and slope changes."
+          }
+        }
+      }
+    },
+    "Zeminin inip çıktığı yerleri işaretle (çukur, tümsek, basamak, rögar).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark where the ground rises or falls (dips, mounds, steps, drains)."
+          }
+        }
+      }
+    },
+    "Zeytin ağacı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olive tree"
+          }
+        }
+      }
+    },
+    "±0.00": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "±0.00"
+          }
+        }
+      }
+    },
+    "Çakıl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravel"
+          }
+        }
+      }
+    },
+    "Çalı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shrub"
+          }
+        }
+      }
+    },
+    "Çim": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lawn"
+          }
+        }
+      }
+    },
+    "Ölçülen alan bu fotoğrafta görünmüyor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The surveyed area is not visible in this photo."
+          }
+        }
+      }
+    },
+    "Ölçüler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Measurements"
+          }
+        }
+      }
+    },
+    "Ölçüm okunamadı.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the survey."
+          }
+        }
+      }
+    },
+    "Ölçüm: nişangâhı noktaya getir, \"Nokta ekle\"ye bas. Ölçüler anında görünür; arka planda kayıt alınır.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Measure: aim the reticle at a point and tap \"Add point\". Measurements appear instantly; the scan is recorded in the background."
+          }
+        }
+      }
+    },
+    "Ölçüm: sıfır noktası (±0.00) → sınır köşeleri → kot noktaları; arada kamera düğmesiyle konsept fotoğrafları çek. Kayıtlı ölçüme dokununca: plan, PDF/DXF, hafriyat, konsept, metraj ve sahada gösterim.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Survey: datum (±0.00) → boundary corners → level points; shoot concept photos with the camera button along the way. Tap a saved survey for plan, PDF/DXF, cut/fill, concept, quantities and on-site view."
+          }
+        }
+      }
+    },
+    "Ölçümü gönder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send survey"
+          }
+        }
+      }
+    },
+    "Ölçümü kaydet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save measurement"
+          }
+        }
+      }
+    },
+    "Önce alanın sınırını kapatarak ölçmelisin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First survey the area with a closed boundary."
+          }
+        }
+      }
+    },
+    "Önce bu fotoğraf için konsept yükle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload a concept for this photo first."
+          }
+        }
+      }
+    },
+    "ör. -0.10": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. -0.10"
+          }
+        }
+      }
+    },
+    "İki malzemenin buluştuğu çizginin uzunluğu (bordür, kenar taşı için). 25 cm ızgarayla ölçüldüğü için basamaklı çıkar; gerçek uzunluk biraz daha kısadır.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Length of the line where two materials meet (for edging). Measured on a 25 cm grid, so it is stepped; the true length is slightly shorter."
+          }
+        }
+      }
+    },
+    "İkinci nokta köşeye çok yakın; kenar boyunca biraz daha uzağı işaretle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The second point is too close to the corner; aim further along the edge"
+          }
+        }
+      }
+    },
+    "İlk noktaya geldin: bas, şekil kapansın.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're at the first point: tap to close the shape."
+          }
+        }
+      }
+    },
+    "Şekli kapat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close shape"
+          }
+        }
+      }
+    },
+    "Şerit (m)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tape (m)"
+          }
+        }
+      }
+    },
+    "Şeritle doğrula": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check with tape"
+          }
+        }
+      }
+    },
+    "Şeritle doğrulama": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tape check"
+          }
+        }
+      }
+    },
+    "Şeritle ölçtüğün kenarların değerini metre olarak yaz (ör. 4,70). ≤3 cm: doğrulandı · 3–5 cm: sınırda · >5 cm: hata payı aşıldı, kenarı tekrar ölç.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter taped edge lengths in metres (e.g. 4.70). ≤3 cm: verified · 3–5 cm: borderline · >5 cm: tolerance exceeded, re-measure the edge."
+          }
+        }
+      }
+    },
+    "Şezlong": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sun lounger"
+          }
+        }
+      }
+    },
+    "Şimdi aynı kenar boyunca birkaç metre ileriye nişan al: tasarımın uzun kenarı bu yöne uzanır.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now aim a few metres further along the same edge: the design's long side runs this way."
           }
         }
       }
