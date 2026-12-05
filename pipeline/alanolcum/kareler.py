@@ -88,3 +88,23 @@ def _bulaniklari_at_ve_yaz(adaylar, cikti: Path) -> list[Path]:
         cv2.imwrite(str(yol), g, [cv2.IMWRITE_JPEG_QUALITY, 95])
         yollar.append(yol)
     return yollar
+
+
+def oldugu_gibi_hazirla(klasor: Path, cikti: Path) -> Path:
+    """Web uygulamasının kareleri: adları korunur (nokta gözlemleri bu adlara bağlı), seçim yapılmaz.
+
+    Kareler en fazla KARE_UZUN_KENAR boyunda olmalı; değilse gözlem koordinatları kayardı.
+    """
+    if cikti.exists():
+        shutil.rmtree(cikti)
+    cikti.mkdir(parents=True)
+    for p in sorted(klasor.iterdir()):
+        if p.suffix not in GORSEL_UZANTILARI:
+            continue
+        g = cv2.imread(str(p))
+        if g is None:
+            continue
+        if max(g.shape[:2]) > K.KARE_UZUN_KENAR:
+            raise ValueError(f"{p.name} {g.shape[1]}×{g.shape[0]}: kareler en fazla {K.KARE_UZUN_KENAR} piksel olmalı.")
+        shutil.copy2(p, cikti / p.name)
+    return cikti

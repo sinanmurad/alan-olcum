@@ -1,6 +1,6 @@
 """Metraj: sınır noktalarından alan, çevre, kenarlar.
 
-Referans düzlem plakaların oturduğu ortalama zemin düzlemidir (yer çekimi değil).
+Referans düzlem işaretlenen noktaların ortalama düzlemidir (yer çekimi değil).
 Eğimli bir bahçede alan, eğimli yüzeyin alanıdır; "kot" değerleri bu düzleme
 göre sapmadır, gerçek yükseklik farkı değildir. Yer çekimine göre kot için
 telefonun hareket sensörü verisi gerekir (sonraki sürüm).
@@ -40,7 +40,7 @@ def hesapla(sinir: dict[str, np.ndarray], sira: list[str], kenar_kontrolleri: li
         "alan_m2": float(poligon.area),
         "cevre_m": float(poligon.length),
         "kenarlar": kenarlar,
-        "referans": "plaka düzlemi",
+        "referans": "noktaların düzlemi",
         "noktalar": {a: {"x": float(p[0]), "y": float(p[1]), "duzlemden_sapma_m": float(p[2])} for a, p in sinir.items()},
         "duzlemden_sapma_araligi_m": float(P[:, 2].max() - P[:, 2].min()),
         "kenar_kontrolleri": [],

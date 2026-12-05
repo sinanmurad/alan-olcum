@@ -1,4 +1,4 @@
-"""Bilinen ölçülü sentetik saha üretir: dokulu zemin, iki duvar, zemine yatırılmış plakalar.
+"""Bilinen ölçülü sentetik saha üretir: dokulu zemin, iki duvar, zeminde görünür işaretler.
 
 Işın izleme ile bir yürüyüş turu boyunca kareler çizilir. Gerçek ölçüler
 bilindiği için hattın uçtan uca doğruluğu sınanabilir.
@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import cv2
 import numpy as np
 
-from alanolcum import kurallar as K
 
 PIKSEL_M = 0.005  # doku çözünürlüğü: 1 piksel = 5 mm
 
@@ -75,7 +74,7 @@ def sahne_kur(tohum: int = 7):
     zemin = _doku(gen, int((y1 - y0) / PIKSEL_M), int((x1 - x0) / PIKSEL_M), (70, 150, 60))
     plakalar = {0: (0.0, 0.0), 1: (8.0, 0.0), 2: (8.0, 6.0), 3: (0.0, 6.0), 4: (4.0, 3.0)}
     for pid, (x, y) in plakalar.items():
-        _plaka_ciz(zemin, sozluk, pid, (int((x - x0) / PIKSEL_M), int((y - y0) / PIKSEL_M)), int(K.PLAKA_KENAR_M / PIKSEL_M))
+        _plaka_ciz(zemin, sozluk, pid, (int((x - x0) / PIKSEL_M), int((y - y0) / PIKSEL_M)), int(0.16 / PIKSEL_M))  # zeminde görünür işaretler (kullanıcının dokunacağı yerler)
     duzlemler = [
         Duzlem([x0, y0, 0], [x1 - x0, 0, 0], [0, y1 - y0, 0], zemin),
         Duzlem([x0, y1, 3.0], [x1 - x0, 0, 0], [0, 0, -3.0], _doku(gen, 300, 2000, (160, 120, 90))),

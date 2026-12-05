@@ -1,51 +1,38 @@
 """Merkezi kural seti.
 
-Sistemin tüm eşikleri ve sabitleri burada durur. Başka hiçbir dosya kendi
-sayısını uydurmaz; hepsi buradan okur. Saha testlerinde ayar gerekirse
-yalnızca bu dosya değişir.
+Sistemin tüm eşikleri burada durur; başka hiçbir dosya kendi sayısını
+uydurmaz. Saha testlerinde ayar gerekirse yalnızca bu dosya değişir.
 
-Ana kural: ölçü yalnızca plakalarla ölçeklenmiş ve şerit kontrol
-mesafeleriyle doğrulanmış modelden alınır. Kontrolden geçmeyen tarama
-rapor üretmez.
+Akış: kullanıcı kamerayla dolaşırken ölçmek istediği noktalara dokunur,
+sistem noktaları karelerde takip eder. Fotogrametri noktaların 3D yerini
+bulur; şeritle ölçülen mesafe(ler) ölçeği metreye oturtur. Birden fazla
+şerit mesafesi varsa fazlası kontrol için kullanılır.
 """
 
-# --- Plakalar -------------------------------------------------------------
-# OpenCV ArUco sözlüğü. 4x4_50: büyük hücreler, uzaktan bile okunur.
-PLAKA_SOZLUGU = "DICT_4X4_50"
-# Basılı plakanın siyah kare kenarı (metre). A4 kağıtta etrafında beyaz pay
-# kalsın diye 16 cm. PDF bu ölçüyle basılır.
-PLAKA_KENAR_M = 0.16
-# Bir plakanın 3D konumu için gereken en az farklı kare sayısı.
-PLAKA_MIN_GORUNUM = 3
+# --- Noktalar -------------------------------------------------------------
+# Bir noktanın 3D konumu için gereken en az farklı kare sayısı.
+NOKTA_MIN_GORUNUM = 3
+# Üçgenlemede bir gözlemi geçerli saymak için en büyük yeniden izdüşüm hatası (piksel).
+# Takip kaymasına karşı: bunun üstündeki gözlemler atılır.
+GOZLEM_MAKS_PIKSEL = 4.0
+# Geçerli gözlemlerin ortalama hatası bunun üstündeyse nokta "zayıf" sayılır.
+NOKTA_MAKS_ORT_PIKSEL = 2.0
+# Gözlemlerin en az bu oranı birbiriyle tutarlı olmalı; değilse takip çoğunlukla kaymış demektir.
+NOKTA_MIN_TUTARLI_ORAN = 0.5
 
 # --- Kare seçimi ----------------------------------------------------------
-# Videodan saniyede seçilecek kare sayısı (yürüyerek çekim için).
-HEDEF_KARE_HIZI = 2.0
-# En bulanık karelerin bu yüzdesi atılır.
-BULANIK_ATILAN_YUZDE = 20
-# Bir taramada kullanılacak en fazla kare; fazlası eşit aralıkla seyreltilir.
-MAKS_KARE = 300
-# Kare seçerken görüntünün uzun kenarı (piksel). SfM için yeterli, hızlı.
-KARE_UZUN_KENAR = 1920
+HEDEF_KARE_HIZI = 2.0  # videodan saniyede seçilecek kare
+BULANIK_ATILAN_YUZDE = 20  # en bulanık karelerin bu yüzdesi atılır
+MAKS_KARE = 300  # fazlası eşit aralıkla seyreltilir
+KARE_UZUN_KENAR = 1920  # piksel
 
 # --- SfM ------------------------------------------------------------------
-# Bu sayıya kadar karede tüm çiftler eşleştirilir; üstünde sıralı eşleştirme.
-TAM_ESLESTIRME_SINIRI = 150
-# Sıralı eşleştirmede her karenin eşleştiği komşu sayısı.
+TAM_ESLESTIRME_SINIRI = 150  # bu sayıya kadar karede tüm çiftler eşleştirilir
 SIRALI_KOMSU = 15
 
-# --- Kabul kuralı ---------------------------------------------------------
-# Her kontrol mesafesinin hatası bu değeri geçemez.
+# --- Ölçek ve kontrol -----------------------------------------------------
+# Ölçek için en az 1 şerit mesafesi gerekir. 2 ve üstünde biri kontrol olur.
+MIN_SERIT_MESAFESI = 1
+# Bir kontrol mesafesinin hatası bu değeri geçerse sonuç "hatalı" olur.
 KONTROL_MAKS_HATA_M = 0.03
-# Kontrol mesafelerinin ortalama karesel hatası bu değeri geçemez.
 KONTROL_MAKS_RMS_M = 0.02
-# Şeritle ölçülen gerçek sınır kenarı ile rapor arasındaki en büyük fark.
-KENAR_MAKS_HATA_M = 0.05
-# En az şerit mesafesi: en az 2 ölçek + en az 2 kontrol.
-MIN_SERIT_MESAFESI = 4
-MIN_KONTROL_MESAFESI = 2
-# Plaka boyundan çıkan ölçek ile şerit ölçeği arasındaki izin verilen fark.
-# Aşılırsa plaka yanlış ölçekte basılmış ya da bir şerit okuması hatalı demektir.
-PLAKA_SERIT_OLCEK_MAKS_FARK = 0.02  # yüzde 2
-# Üçgenlemede kabul edilen en büyük ortalama yeniden izdüşüm hatası (piksel).
-UCGENLEME_MAKS_PIKSEL = 2.0

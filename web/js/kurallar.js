@@ -1,23 +1,21 @@
-// Merkezi kural seti (web tarafı). pipeline/alanolcum/kurallar.py ile aynı değerler.
+// Merkezi kural seti (web tarafı). Ölçüm eşikleri pipeline/alanolcum/kurallar.py dosyasında.
 export const KURALLAR = Object.freeze({
-  plakaSozlugu: 'DICT_4X4_50',
-  plakaKenarM: 0.16,
-  plakaMinGorunum: 3, // her plaka en az bu kadar farklı karede görülmeli
-  minSeritMesafesi: 4,
+  noktaMinGorunum: 3, // her nokta en az bu kadar kaydedilen karede takip edilmeli
+  minSeritMesafesi: 1, // ölçek için en az 1; 2 ve üstünde biri kontrol olur
 
-  // Kare seçimi
-  analizAraligiMs: 200, // canlı görüntü bu aralıkla değerlendirilir
+  // Döngü ve kare seçimi
+  analizAraligiMs: 150, // canlı görüntü bu aralıkla işlenir (takip + kare seçimi)
   analizGenislik: 320, // keskinlik/hareket ölçümü için küçültülmüş genişlik
-  minHareket: 9, // son kareden bu kadar (ortalama gri fark) değişmeden yeni kare alınmaz
-  maxBeklemeMs: 1500, // keskin kare varsa en geç bu sürede bir kare alınır
-  minAralikMs: 500, // iki kare arasında en az bu süre (saniyede en fazla 2 kare; ölçüm hattıyla aynı)
-  minParlaklik: 45, // ortalama gri bunun altındaysa kare alınmaz (karanlık / kamera açılıyor)
-  keskinlikOrani: 0.6, // son keskinlik ortalamasının altındaki kareler bulanık sayılır
+  takipUzunKenar: 640, // nokta takibi bu çözünürlükte yapılır (küçük = hızlı harekete dayanıklı; sentetik testte hata <0.3 px)
+  maksIleriGeri: 1.5, // ileri-geri takip farkı (takip pikseli); üstündeyse nokta "kayıp"
+  minHareket: 9,
+  maxBeklemeMs: 1500,
+  minAralikMs: 500, // kareler arası en az süre
+  minParlaklik: 45,
+  keskinlikOrani: 0.6,
   kareJpegKalite: 0.92,
-  hedefKareUzunKenar: 1920,
+  hedefKareUzunKenar: 1920, // ölçüm hattı bundan büyük kareyi kabul etmez
 
-  // Plaka tespiti (yalnızca canlı rehber için; ölçüm hattı kendi tespitini yapar)
-  tespitUzunKenar: 1280,
   opencvAdresi: 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@5.0.0-release.1/dist/opencv.js',
   jszipAdresi: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
 });

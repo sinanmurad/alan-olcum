@@ -1,7 +1,7 @@
 """Komut satırı.
 
 Kullanım:
-  python -m alanolcum olc VIDEO_YA_DA_KLASOR mesafeler.json --cikti sonuc/ [--kalibrasyon kalibrasyon.json]
+  python -m alanolcum olc TARAMA/kareler TARAMA/olcum.json --cikti sonuc/ [--kalibrasyon kalibrasyon.json]
   python -m alanolcum kalibre KALIBRASYON_KARELERI/ --cikti kalibrasyon.json
 """
 
@@ -17,8 +17,8 @@ def main() -> None:
     alt = ap.add_subparsers(dest="komut", required=True)
 
     o = alt.add_parser("olc", help="Tara, ölç, kontrol et")
-    o.add_argument("girdi", type=Path, help="Video dosyası ya da kare klasörü")
-    o.add_argument("mesafeler", type=Path, help="Şerit mesafeleri ve sınır tanımı (JSON)")
+    o.add_argument("girdi", type=Path, help="Kare klasörü (web uygulamasının dışa aktardığı)")
+    o.add_argument("olcum", type=Path, help="Noktalar ve şerit mesafeleri (olcum.json)")
     o.add_argument("--cikti", type=Path, default=Path("sonuc"))
     o.add_argument("--kalibrasyon", type=Path)
 
@@ -30,13 +30,14 @@ def main() -> None:
     if a.komut == "olc":
         from .hat import olc
 
-        r = olc(a.girdi, a.mesafeler, a.cikti, a.kalibrasyon)
-        print("KABUL" if r["kabul"] else "RED")
+        r = olc(a.girdi, a.olcum, a.cikti, a.kalibrasyon)
+        print(r["durum"].upper())
         for s in r.get("sebepler", []):
             print(" -", s)
-        if r.get("metraj"):
-            m = r["metraj"]
-            print(f"Alan {m['alan_m2']:.2f} m², çevre {m['cevre_m']:.2f} m")
+        for m in r.get("mesafeler", []):
+            print(f"{m['a']}–{m['b']}: {m['m']:.3f} m")
+        if r.get("alan"):
+            print(f"Alan {r['alan']['alan_m2']:.2f} m², çevre {r['alan']['cevre_m']:.2f} m")
         print(f"Rapor: {a.cikti / 'rapor.html'}")
     else:
         from .kalibrasyon import kalibre

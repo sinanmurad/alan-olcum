@@ -15,7 +15,7 @@ import numpy as np
 
 from .kareler import GORSEL_UZANTILARI, _olcekle
 
-TAHTA_SOZLUGU = "DICT_5X5_100"  # plakalarla karışmasın diye farklı sözlük
+TAHTA_SOZLUGU = "DICT_5X5_100"
 TAHTA_KARE = (7, 5)
 KARE_M = 0.035
 ISARET_M = 0.026

@@ -57,6 +57,44 @@ def ucgenle(gozlemler: list[Gozlem]) -> tuple[np.ndarray, float]:
     return X, float(np.mean(hatalar))
 
 
+def ucgenle_saglam(gozlemler: list[Gozlem], esik_piksel: float) -> tuple[np.ndarray, float, list[int]]:
+    """Takip kaymasına dayanıklı üçgenleme: gözlem çiftlerinden aday üretir,
+    en çok gözlemle uyuşanı seçer, yalnızca uyuşanlarla yeniden çözer.
+    (nokta, ortalama piksel hatası, kullanılan gözlem indeksleri) döndürür."""
+    n = len(gozlemler)
+    if n < 2:
+        raise ValueError("Üçgenleme için en az 2 görünüm gerekir.")
+    if n == 2:
+        X, h = ucgenle(gozlemler)
+        return X, h, [0, 1]
+
+    def hatalar(X):
+        return np.array([np.linalg.norm((_izdusum(g, X) - g.xn) * g.odak) if (g.R @ X + g.t)[2] > 0 else np.inf for g in gozlemler])
+
+    en_iyi = None
+    ciftler = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    if len(ciftler) > 200:
+        rng = np.random.default_rng(0)
+        ciftler = [ciftler[k] for k in rng.choice(len(ciftler), 200, replace=False)]
+    for i, j in ciftler:
+        try:
+            X, _ = ucgenle([gozlemler[i], gozlemler[j]])
+        except Exception:
+            continue
+        uyan = np.flatnonzero(hatalar(X) < esik_piksel)
+        if en_iyi is None or len(uyan) > len(en_iyi):
+            en_iyi = uyan
+    if en_iyi is None or len(en_iyi) < 2:
+        X, h = ucgenle(gozlemler)
+        return X, h, list(range(n))
+    X, _ = ucgenle([gozlemler[k] for k in en_iyi])
+    son = np.flatnonzero(hatalar(X) < esik_piksel)
+    if len(son) >= 2:
+        X, _ = ucgenle([gozlemler[k] for k in son])
+        en_iyi = son
+    return X, float(np.mean(hatalar(X)[en_iyi])), [int(k) for k in en_iyi]
+
+
 def duzlem_oturt(noktalar: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """En küçük kareler düzlemi: (merkez, birim normal)."""
     merkez = noktalar.mean(axis=0)
@@ -83,7 +121,7 @@ def saha_sistemi_kur(
     zemin_noktalari: np.ndarray,
     kamera_merkezleri: np.ndarray,
 ) -> SahaSistemi:
-    """Orijin = ilk plaka, z = zemin düzleminin normali (kameralara doğru), x = ikinci plakaya."""
+    """Orijin = ilk nokta, z = noktaların düzleminin normali (kameralara doğru), x = ikinci noktaya."""
     _, n = duzlem_oturt(zemin_noktalari)
     if np.mean((kamera_merkezleri - orijin_nokta) @ n) < 0:
         n = -n

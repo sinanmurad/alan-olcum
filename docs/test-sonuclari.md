@@ -1,29 +1,28 @@
 # Test sonuçları
 
-Tarih: 2026-12-05. Tüm testler **sentetik** sahnede yapıldı; gerçek saha testi henüz yok.
+Tarih: 2026-12-05. Ölçüm sonuçları **sentetik** sahnede; gerçek sahada henüz denenmedi.
 
-## Sentetik saha
+## Nokta işaretleme ile ölçüm (uçtan uca, sentetik)
 
-8×6 m dikdörtgen sınır (M0–M3), ortada M4, 16 cm plakalar. Dokulu zemin + iki duvar, ışın izleme ile çizilmiş 112 kare (1280×960, f = 930 px): sahanın 2–3 m dışından iki tur ve ortadan bir geçiş. Görüntülerde gürültü var; mercek bozulması, hareket bulanıklığı ve ışık değişimi yok, yani gerçek sahadan daha kolay bir durum.
+8×6 m saha, 5 nokta (4 köşe + orta). 112 kare (1280×960). Her noktanın her karedeki gözlemine takip gürültüsü (1.5 px) ve gözlemlerin %10'una 20 px takip kayması eklendi. Ölçek tek şerit mesafesinden (P1–P2 = 8 m), kontrol ikinci mesafeden (P2–P3 = 6 m).
 
-| Durum | Kontrol hataları | Kenar kontrolleri | Alan / çevre | Sonuç |
-| --- | --- | --- | --- | --- |
-| Kalibrasyonlu, 16 cm plaka | −0.4, +0.6, −0.1 mm (RMS 0.4 mm) | +1.2, −0.4, −1.4 mm | 48.00 m² / 28.00 m | KABUL |
-| Kalibrasyonlu, sıralı eşleştirme zorlandı (büyük tarama yolu) | +4.5, +1.2, +5.1 mm | +2.1, +4.5, −2.6 mm | 48.02 m² / — | KABUL |
-| Kalibrasyonsuz, 20 cm plaka (önceki sürüm) | +2.5, +0.9, −0.1 mm (RMS 1.5 mm) | −0.1, +2.5, +0.1 mm | 48.01 m² / 28.00 m | KABUL |
-| Web sitesinden çekilip dışa aktarılan ZIP | +1.8, +0.8, −0.6 mm (RMS 1.2 mm) | — | — | RED (beklenen: plakalar 20 cm çizilmiş, kural 16 cm; ölçek farkı %−19.4 yakalandı) |
+| Mesafe | Gerçek | Ölçülen | Fark |
+| --- | --- | --- | --- |
+| P1–P3 | 10.000 m | 9.998 m | −1.6 mm |
+| P1–P4 | 6.000 m | 6.001 m | +0.6 mm |
+| P2–P3 (kontrol) | 6.000 m | 5.998 m | −1.7 mm |
+| P2–P4 | 10.000 m | 10.002 m | +1.8 mm |
+| P3–P4 | 8.000 m | 8.001 m | +1.1 mm |
 
-## Red mekanizması
+Alan 47.999 m² (gerçek 48). Sağlam üçgenleme kaymış gözlemleri ayıkladı (her noktada ~%88 gözlem kullanıldı). Sonuç: DOĞRULANDI.
 
-| Senaryo | Beklenen | Sonuç |
-| --- | --- | --- |
-| Bir kontrol mesafesine +5 cm hata | RED | RED: "Kontrol M1–M2: hata −4.8 cm" |
-| Bir ölçek mesafesine +6 cm okuma hatası | RED + hatalı mesafeyi göster | RED: M0–M1 şüpheli olarak bildirildi |
-| Plaka yanlış ölçekte basılmış | RED | RED: plaka/şerit ölçek farkı |
-| Ortadaki plaka yalnızca 2 karede görüldü | RED | RED: "M4 yeterince görülmedi" |
+Gerçek sahada lens bozulması, hareket bulanıklığı, ışık ve gerçek takip hatası olacak; bu sayılar yöntemin matematiğini doğrular, sahadaki doğruluğu değil.
 
-## Web uygulaması
+## Nokta takibi (tarayıcı)
 
-Chrome (başsız, sahte kamera = sentetik kareler) ile uçtan uca: tarama oluşturma, mesafe girişi, çekim, canlı plaka sayacı (OpenCV.js işçi), ZIP dışa aktarma (iki adımlı: hazırla, sonra paylaş). 45 sn'de 70 kare seçildi. iPhone Safari'de henüz denenmedi; özellikle paylaşım menüsü ve kamera çözünürlüğü telefonda doğrulanmalı.
+- Python'da aynı algoritma, kayan/dönen/yakınlaşan görüntüde: nokta görüş alanından çıkana kadar takip, en büyük hata 0.25 px (1280 px görüntüde).
+- Chrome (sahte kamera) ile uçtan uca: iki nokta işaretlendi, 24 karenin 22'sinde P1 takip edildi, ZIP'te gözlemler ve şerit mesafesi doğru yazıldı. iPhone Safari'de henüz denenmedi.
 
-Ölçüler plaka düzlemine göredir; yer çekimine göre kot bu sürümde yok.
+## Hologram
+
+2×2 m ölçek çerçevesi ve 4×3 m örnek bahçe iPhone'da AR görüntüleyicide açıldı (kullanıcı ekran görüntüsü). Ölçek doğruluğu (şeritle karşılaştırma) henüz ölçülmedi.

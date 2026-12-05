@@ -4,67 +4,46 @@ from __future__ import annotations
 
 import html as _h
 
-
-def _cm(m: float) -> str:
-    return f"{m*100:+.1f} cm"
+DURUM = {
+    "dogrulandi": ("ok", "DOĞRULANDI", "Kontrol mesafeleri sınır içinde."),
+    "dogrulanmadi": ("uyari", "ÖLÇÜLDÜ, DOĞRULANMADI", "Ölçek tek şerit mesafesinden alındı; kontrol mesafesi yok."),
+    "hatali": ("red", "KONTROLDEN GEÇMEDİ", "Kontrol mesafesi şeritle uyuşmuyor; ölçüler güvenilir değil."),
+    "eksik": ("red", "EKSİK", "Bazı noktalar yeterince takip edilemedi."),
+}
 
 
 def html(r: dict) -> str:
-    kabul = r.get("kabul", False)
-    parcalar = [
+    sinif, baslik, aciklama = DURUM.get(r.get("durum", "eksik"), DURUM["eksik"])
+    p = [
         "<!doctype html><html lang='tr'><head><meta charset='utf-8'>",
-        "<meta name='viewport' content='width=device-width,initial-scale=1'>",
-        "<title>Metraj raporu</title><style>",
+        "<meta name='viewport' content='width=device-width,initial-scale=1'><title>Ölçüm raporu</title><style>",
         "body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#1d1d1f}",
         "table{border-collapse:collapse;width:100%;margin:8px 0 20px}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}",
-        "th{font-weight:600}.ok{color:#1a7f37}.red{color:#c62828}.kutu{padding:12px 16px;border-radius:10px;margin:16px 0}",
-        ".kutu.ok{background:#e8f5e9}.kutu.red{background:#fdecea}h2{margin-top:28px}",
+        ".kutu{padding:12px 16px;border-radius:10px;margin:16px 0}.ok{background:#e8f5e9}.uyari{background:#fff6e0}.red{background:#fdecea}",
         "</style></head><body>",
-        f"<h1>Metraj raporu</h1><p>{_h.escape(r.get('tarih', ''))} · {r.get('kare_sayisi', 0)} kare, {r.get('kayitli_kare', 0)} kayıtlı</p>",
+        f"<h1>Ölçüm raporu</h1><p>{_h.escape(r.get('tarih', ''))} · {r.get('kare_sayisi', 0)} kare, {r.get('kayitli_kare', 0)} kayıtlı</p>",
+        f"<div class='kutu {sinif}'><b>{baslik}.</b> {aciklama}",
     ]
-    if kabul:
-        parcalar.append("<div class='kutu ok'><b>KABUL.</b> Tüm kontrol mesafeleri sınır içinde.</div>")
-    else:
-        parcalar.append("<div class='kutu red'><b>RED — yeniden çek.</b> Bu taramadan metraj verilmez.<ul>")
-        parcalar += [f"<li>{_h.escape(s)}</li>" for s in r.get("sebepler", [])]
-        parcalar.append("</ul></div>")
+    if r.get("sebepler"):
+        p.append("<ul>" + "".join(f"<li>{_h.escape(s)}</li>" for s in r["sebepler"]) + "</ul>")
+    p.append("</div>")
 
-    m = r.get("metraj")
-    if m:
-        parcalar.append("<h2>Metraj</h2><table>")
-        parcalar.append("<p>Ölçüler plakaların oturduğu zemin düzlemine göredir. Eğimli alanda alan, eğimli yüzeyin alanıdır; gerçek kot farkı bu sürümde verilmez.</p><table>")
-        parcalar.append(f"<tr><th>Alan</th><td>{m['alan_m2']:.2f} m²</td></tr>")
-        parcalar.append(f"<tr><th>Çevre</th><td>{m['cevre_m']:.2f} m</td></tr></table>")
-        parcalar.append("<h2>Kenarlar</h2><table><tr><th>Kenar</th><th>Düzlemde (m)</th><th>3B (m)</th></tr>")
-        for k in m["kenarlar"]:
-            parcalar.append(f"<tr><td>{k['a']}–{k['b']}</td><td>{k['duzlemde_m']:.3f}</td><td>{k['uc_boyutlu_m']:.3f}</td></tr>")
-        parcalar.append("</table>")
-
+    if r.get("mesafeler"):
+        p.append("<h2>Noktalar arası mesafeler</h2><table><tr><th>Noktalar</th><th>Mesafe</th></tr>")
+        p += [f"<tr><td>{m['a']}–{m['b']}</td><td>{m['m']:.3f} m</td></tr>" for m in r["mesafeler"]]
+        p.append("</table>")
+    a = r.get("alan")
+    if a:
+        p.append(f"<h2>Alan (işaret sırasıyla)</h2><table><tr><th>Alan</th><td>{a['alan_m2']:.2f} m²</td></tr>"
+                 f"<tr><th>Çevre</th><td>{a['cevre_m']:.2f} m</td></tr></table>")
     o = r.get("olcek")
     if o:
-        parcalar.append("<h2>Kontrol mesafeleri</h2><p>Bu mesafeler ölçeğe girmedi; yalnızca doğrulama için kullanıldı.</p>")
-        parcalar.append("<table><tr><th>Mesafe</th><th>Şerit (m)</th><th>Ölçülen (m)</th><th>Hata</th></tr>")
-        for k in o["kontroller"]:
-            sinif = "ok" if abs(k["hata_m"]) <= r["kurallar"]["kontrol_maks_hata_m"] else "red"
-            parcalar.append(
-                f"<tr><td>M{k['a']}–M{k['b']}</td><td>{k['serit_m']:.3f}</td><td>{k['olculen_m']:.3f}</td>"
-                f"<td class='{sinif}'>{_cm(k['hata_m'])}</td></tr>"
-            )
-        parcalar.append(f"</table><p>Ortalama karesel hata: {o['kontrol_rms_m']*100:.1f} cm</p>")
-        if m and m.get("kenar_kontrolleri"):
-            parcalar.append("<h2>Kenar kontrolleri</h2><table><tr><th>Kenar</th><th>Şerit (m)</th><th>Ölçülen (m)</th><th>Hata</th></tr>")
-            for k in m["kenar_kontrolleri"]:
-                sinif = "ok" if k["tamam"] else "red"
-                parcalar.append(
-                    f"<tr><td>{k['a']}–{k['b']}</td><td>{k['serit_m']:.3f}</td><td>{k['olculen_m']:.3f}</td>"
-                    f"<td class='{sinif}'>{_cm(k['hata_m'])}</td></tr>"
-                )
-            parcalar.append("</table>")
-        if o.get("plaka_serit_olcek_farki") is not None:
-            parcalar.append(f"<p>Plaka boyu ile şerit ölçeği farkı: %{o['plaka_serit_olcek_farki']*100:+.2f}</p>")
-
-    parcalar.append("<h2>Plakalar</h2><table><tr><th>Plaka</th><th>Görünüm</th><th>Durum</th></tr>")
-    for ad, p in r.get("plakalar", {}).items():
-        parcalar.append(f"<tr><td>{ad}</td><td>{p.get('gorunum')}</td><td>{p.get('durum')}</td></tr>")
-    parcalar.append("</table></body></html>")
-    return "".join(parcalar)
+        p.append("<h2>Şerit mesafeleri</h2><table><tr><th>Noktalar</th><th>Rol</th><th>Şerit</th><th>Ölçülen</th></tr>")
+        p += [f"<tr><td>{m['a']}–{m['b']}</td><td>ölçek</td><td>{m['serit_m']:.3f} m</td><td>{m['olculen_m']:.3f} m</td></tr>" for m in o["olcek_grubu"]]
+        p += [f"<tr><td>{m['a']}–{m['b']}</td><td>kontrol</td><td>{m['serit_m']:.3f} m</td><td>{m['olculen_m']:.3f} m ({m['hata_m']*100:+.1f} cm)</td></tr>" for m in o["kontroller"]]
+        p.append("</table>")
+    p.append("<h2>Noktalar</h2><table><tr><th>Nokta</th><th>Görüldüğü kare</th><th>Kullanılan</th><th>Durum</th></tr>")
+    for ad, n in r.get("noktalar", {}).items():
+        p.append(f"<tr><td>{ad}</td><td>{n.get('gorunum')}</td><td>{n.get('kullanilan', '–')}</td><td>{n.get('durum')}</td></tr>")
+    p.append("</table></body></html>")
+    return "".join(p)

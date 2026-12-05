@@ -1,7 +1,8 @@
-"""Ölçek ve kontrol: modelin metreye çevrilmesi ve doğrulanması.
+"""Ölçek ve kontrol: modeli metreye çevirir, fazla şerit mesafeleriyle doğrular.
 
-Şerit mesafeleri iki gruba ayrılır. Ölçek grubu ölçeği belirler, kontrol
-grubu ölçeğe hiç girmez ve yalnızca doğrulama için kullanılır.
+- 1 şerit mesafesi: ölçek ondan gelir, kontrol yoktur ("doğrulanmadı").
+- 2 ve üstü: sırayla dağıtılır; ilki ölçek, ikincisi kontrol, üçüncüsü ölçek...
+  Kontrol mesafeleri ölçeğe hiç girmez.
 """
 
 from __future__ import annotations
@@ -15,8 +16,8 @@ from . import kurallar as K
 
 @dataclass
 class SeritMesafesi:
-    a: int
-    b: int
+    a: str
+    b: str
     m: float  # şeritle ölçülen, metre
     rol: str = ""  # "olcek" ya da "kontrol"
 
@@ -26,15 +27,12 @@ class OlcekSonucu:
     olcek: float
     kontroller: list[dict] = field(default_factory=list)
     olcek_grubu: list[dict] = field(default_factory=list)
-    kontrol_rms: float = 0.0
-    plaka_olcegi: float | None = None
-    plaka_serit_farki: float | None = None
-    kabul: bool = False
+    kontrol_rms: float | None = None
+    durum: str = "dogrulanmadi"  # "dogrulandi" | "dogrulanmadi" | "hatali"
     sebepler: list[str] = field(default_factory=list)
 
 
 def rolleri_ata(mesafeler: list[SeritMesafesi]) -> list[SeritMesafesi]:
-    """Rol verilmemişse sırayla dağıtır: tek sıradakiler kontrol olur."""
     if all(m.rol for m in mesafeler):
         return mesafeler
     for i, m in enumerate(mesafeler):
@@ -46,41 +44,23 @@ def _olcek(model: np.ndarray, serit: np.ndarray) -> float:
     return float((model @ serit) / (model @ model))
 
 
-def hesapla(
-    mesafeler: list[SeritMesafesi],
-    model_mesafesi,  # (a, b) -> model birimi cinsinden mesafe
-    plaka_kenar_model: float | None = None,  # plaka kenarının model birimindeki ortalaması
-) -> OlcekSonucu:
-    sebepler: list[str] = []
+def hesapla(mesafeler: list[SeritMesafesi], model_mesafesi) -> OlcekSonucu:
     if len(mesafeler) < K.MIN_SERIT_MESAFESI:
-        raise ValueError(f"En az {K.MIN_SERIT_MESAFESI} şerit mesafesi gerekli, {len(mesafeler)} verildi.")
+        raise ValueError("Ölçek için en az 1 şerit mesafesi gerekli: işaretlediğin iki nokta arasını şeritle ölç.")
     mesafeler = rolleri_ata(mesafeler)
     olcek_grup = [m for m in mesafeler if m.rol == "olcek"]
     kontrol_grup = [m for m in mesafeler if m.rol == "kontrol"]
-    if len(kontrol_grup) < K.MIN_KONTROL_MESAFESI:
-        raise ValueError(f"En az {K.MIN_KONTROL_MESAFESI} kontrol mesafesi gerekli.")
-    if len(olcek_grup) < 2:
-        raise ValueError("En az 2 ölçek mesafesi gerekli.")
 
     dm = np.array([model_mesafesi(m.a, m.b) for m in olcek_grup])
     dt = np.array([m.m for m in olcek_grup])
     s = _olcek(dm, dt)
-
     sonuc = OlcekSonucu(olcek=s)
+    for m, d in zip(olcek_grup, dm):
+        sonuc.olcek_grubu.append({"a": m.a, "b": m.b, "serit_m": m.m, "olculen_m": s * d})
 
-    # Ölçek grubunda tek tek dışarıda bırakma: hatalı şerit okumasını yakalar.
-    for i, m in enumerate(olcek_grup):
-        maske = np.arange(len(olcek_grup)) != i
-        s_i = _olcek(dm[maske], dt[maske])
-        hata = s_i * dm[i] - m.m
-        sonuc.olcek_grubu.append({"a": m.a, "b": m.b, "serit_m": m.m, "model_m": s * dm[i], "disarida_birakma_hatasi_m": hata})
-    # Tek bir hatalı okuma diğerlerini de etkiler; en çok sapanı şüpheli olarak bildir.
-    supheli = max(sonuc.olcek_grubu, key=lambda x: abs(x["disarida_birakma_hatasi_m"]))
-    if abs(supheli["disarida_birakma_hatasi_m"]) > K.KONTROL_MAKS_HATA_M:
-        sebepler.append(
-            f"M{supheli['a']}–M{supheli['b']} şerit okuması diğerleriyle uyumsuz "
-            f"({supheli['disarida_birakma_hatasi_m']*100:+.1f} cm); bu mesafeyi yeniden ölç."
-        )
+    if not kontrol_grup:
+        sonuc.sebepler.append("Tek şerit mesafesi var; ölçek ondan alındı ama kontrol edilmedi. İkinci bir mesafe eklersen sonuç doğrulanır.")
+        return sonuc
 
     hatalar = []
     for m in kontrol_grup:
@@ -89,20 +69,9 @@ def hesapla(
         hatalar.append(hata)
         sonuc.kontroller.append({"a": m.a, "b": m.b, "serit_m": m.m, "olculen_m": olculen, "hata_m": hata})
         if abs(hata) > K.KONTROL_MAKS_HATA_M:
-            sebepler.append(f"Kontrol M{m.a}–M{m.b}: hata {hata*100:+.1f} cm, sınır ±{K.KONTROL_MAKS_HATA_M*100:.0f} cm.")
+            sonuc.sebepler.append(f"Kontrol {m.a}–{m.b}: ölçülen {olculen:.3f} m, şerit {m.m:.3f} m (fark {hata*100:+.1f} cm).")
     sonuc.kontrol_rms = float(np.sqrt(np.mean(np.square(hatalar))))
-    if sonuc.kontrol_rms > K.KONTROL_MAKS_RMS_M:
-        sebepler.append(f"Kontrol ortalama karesel hatası {sonuc.kontrol_rms*100:.1f} cm, sınır {K.KONTROL_MAKS_RMS_M*100:.0f} cm.")
-
-    if plaka_kenar_model:
-        sonuc.plaka_olcegi = K.PLAKA_KENAR_M / plaka_kenar_model
-        sonuc.plaka_serit_farki = sonuc.plaka_olcegi / s - 1
-        if abs(sonuc.plaka_serit_farki) > K.PLAKA_SERIT_OLCEK_MAKS_FARK:
-            sebepler.append(
-                f"Plaka boyundan çıkan ölçek şeritten %{sonuc.plaka_serit_farki*100:+.1f} farklı. "
-                "Plakalar %100 ölçekte basılmamış olabilir; bir plakanın kenarını cetvelle ölç."
-            )
-
-    sonuc.sebepler = sebepler
-    sonuc.kabul = not sebepler
+    if sonuc.kontrol_rms > K.KONTROL_MAKS_RMS_M and not sonuc.sebepler:
+        sonuc.sebepler.append(f"Kontrol mesafelerinin ortalama hatası {sonuc.kontrol_rms*100:.1f} cm.")
+    sonuc.durum = "hatali" if sonuc.sebepler else "dogrulandi"
     return sonuc
