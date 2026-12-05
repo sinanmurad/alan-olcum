@@ -79,17 +79,18 @@ public enum Dolgu {
             let nw = (lw + 1) / 2, nh = (lh + 1) / 2
             var nc = [Float](repeating: 0, count: nw * nh * k), na = [Float](repeating: 0, count: nw * nh)
             for y in 0..<nh { for x in 0..<nw {
-                var top = [Float](repeating: 0, count: k), at: Float = 0
+                var at: Float = 0
+                let o = y * nw + x
                 for dy in 0...1 { for dx in 0...1 {
                     let xx = 2 * x + dx, yy = 2 * y + dy
                     guard xx < lw, yy < lh else { continue }
                     let i = yy * lw + xx
                     at += aa[i]
-                    for j in 0..<k { top[j] += cc[i * k + j] }
+                    for j in 0..<k { nc[o * k + j] += cc[i * k + j] }   // önce toplam
                 } }
-                let yeni = min(1, at), o = y * nw + x
+                let yeni = min(1, at)
                 na[o] = yeni
-                if at > 0 { for j in 0..<k { nc[o * k + j] = top[j] / at * yeni } }
+                if at > 0 { for j in 0..<k { nc[o * k + j] = nc[o * k + j] / at * yeni } }
             } }
             renk.append(nc); agirlik.append(na); boy.append((nw, nh))
         }
@@ -104,9 +105,13 @@ public enum Dolgu {
                 let fx = min(max((Float(x) + 0.5) / 2 - 0.5, 0), Float(uw - 1)), fy = min(max((Float(y) + 0.5) / 2 - 0.5, 0), Float(uh - 1))
                 let x0 = Int(fx), y0 = Int(fy), x1 = min(x0 + 1, uw - 1), y1 = min(y0 + 1, uh - 1)
                 let tx = fx - Float(x0), ty = fy - Float(y0)
+                let o00 = y0 * uw + x0, o10 = y0 * uw + x1, o01 = y1 * uw + x0, o11 = y1 * uw + x1
+                let w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty
+                let b00 = ua[o00] > 0 ? 1 / ua[o00] : 0, b10 = ua[o10] > 0 ? 1 / ua[o10] : 0
+                let b01 = ua[o01] > 0 ? 1 / ua[o01] : 0, b11 = ua[o11] > 0 ? 1 / ua[o11] : 0
                 for j in 0..<k {
-                    func s(_ xx: Int, _ yy: Int) -> Float { let o = yy * uw + xx; return ua[o] > 0 ? ust[o * k + j] / ua[o] : 0 }
-                    let deger = (s(x0, y0) * (1 - tx) + s(x1, y0) * tx) * (1 - ty) + (s(x0, y1) * (1 - tx) + s(x1, y1) * tx) * ty
+                    let deger = ust[o00 * k + j] * b00 * w00 + ust[o10 * k + j] * b10 * w10
+                              + ust[o01 * k + j] * b01 * w01 + ust[o11 * k + j] * b11 * w11
                     renk[l][i * k + j] += eksik * deger
                 }
                 agirlik[l][i] = 1

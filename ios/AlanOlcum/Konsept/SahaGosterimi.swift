@@ -179,11 +179,11 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         kap.setPosition(p, relativeTo: nil)
         let q = kap.orientation(relativeTo: nil)
         let aci = Double(2 * atan2(q.imag.y, q.real)) * 180 / .pi
+        if l[i].konseptKonumu == nil { l[i].konseptKonumu = [l[i].x, l[i].y, l[i].z] } // boyalı yer sabit kalır
         l[i].x = Double(p.x); l[i].y = Double(p.y); l[i].z = Double(p.z); l[i].aci = aci
         k.objeler = l
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
-        zeminiKur() // objenin eski yeri zemin dokusundan temizlenir, yenisi açılır
     }
 
     /// Kütüphaneden ekranın ortasındaki zemin noktasına obje ekler.
@@ -196,13 +196,12 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         }
         let c = isabet.worldTransform.columns.3
         let y = zeminKotu.map { $0.deger(Double(c.x), Double(c.z)) } ?? Double(c.y)
-        let o = OlcumKaydi.KayitliObje(id: UUID().uuidString, tur: tur, x: Double(c.x), y: y, z: Double(c.z), boy: boy)
+        let o = OlcumKaydi.KayitliObje(id: UUID().uuidString, tur: tur, x: Double(c.x), y: y, z: Double(c.z), boy: boy, konseptKonumu: [])
         guard let e = Kutuphane.varlik(o) else { durum = String(localized: "Model yüklenemedi:") + " " + tur; return }
         objeyiSahneyeKoy(e, o)
         k.objeler = (k.objeler ?? []) + [o]
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
-        zeminiKur()
         secili = o.id
         seciliAd = Kutuphane.oge(tur)?.ad ?? tur
     }
@@ -214,7 +213,6 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         k.objeler = (k.objeler ?? []).filter { $0.id != id }
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
-        zeminiKur()
         secili = nil
         seciliAd = nil
     }

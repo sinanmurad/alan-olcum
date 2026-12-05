@@ -65,4 +65,18 @@ final class EklerTests: XCTestCase {
         let orta = (15 * w + 20) * 3
         XCTAssertEqual(p[orta], 0.5, accuracy: 0.2)
     }
+
+    /// Sahada gösterim açılırken çalışır: 1600 px görüntüde makul sürede bitmeli.
+    func testDolguHizi() {
+        let w = 1600, h = 1200
+        var p = [Float](repeating: 0.4, count: w * h * 3)
+        var maske = [Bool](repeating: false, count: w * h)
+        for y in 300..<900 { for x in 500..<900 { maske[y * w + x] = true } }
+        let t = Date()
+        Dolgu.doldur(&p, w: w, h: h, kanal: 3, maske: maske)
+        let sure = Date().timeIntervalSince(t)
+        print("Dolgu 1600x1200:", String(format: "%.2f", sure), "sn")
+        XCTAssertEqual(p[(600 * w + 700) * 3], 0.4, accuracy: 1e-4)
+        XCTAssertLessThan(sure, 20)   // hata ayıklama derlemesinde; sürüm derlemesi çok daha hızlı
+    }
 }

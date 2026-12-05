@@ -129,6 +129,9 @@ final class CesmeEfekti {
             su.addChild(e)
             damlalar.append((e, Float(i % 16) / 16, Float(i) * 2.399, i < 24 ? 0 : 1)) // 0: fıskiye, 1: taşma
         }
+        // Sessiz anahtarı açık olsa da su sesi duyulsun; müzik vb. ile karışabilir.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
         if let ses = try? AudioFileResource.load(named: "su.wav", inputMode: .spatial, loadingStrategy: .preload, shouldLoop: true) {
             kap.playAudio(ses)
         }

@@ -62,6 +62,9 @@ struct OlcumKaydi: Codable {
         var z: Double
         var boy: Double
         var aci: Double = 0
+        /// Konsept görselinde objenin boyandığı yer (zemin dokusundan silinecek bölge, dünya [x, y, z]).
+        /// nil: eski kayıt (objenin yeri sayılır, ilk taşımada sabitlenir); []: sahada eklendi, konseptte yok.
+        var konseptKonumu: [Double]? = nil
     }
 
     static func durumMetni(_ d: Dogrulama) -> String {

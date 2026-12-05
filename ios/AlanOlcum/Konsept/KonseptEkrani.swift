@@ -210,7 +210,7 @@ struct KonseptEkrani: View {
     private func objeEkle(tur: String, boy: Double, konum: Nokta) {
         guard var k = kayit else { return }
         var l = k.objeler ?? []
-        l.append(.init(id: UUID().uuidString, tur: tur, x: konum.x, y: konum.y, z: konum.z, boy: boy))
+        l.append(.init(id: UUID().uuidString, tur: tur, x: konum.x, y: konum.y, z: konum.z, boy: boy, konseptKonumu: [konum.x, konum.y, konum.z]))
         k.objeler = l
         kayit = k
         kaydet()

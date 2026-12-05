@@ -15,6 +15,8 @@ struct TeklifEkrani: View {
     @AppStorage("teklifGecerlilik") private var gecerlilik = 15
     @State private var musteri = ""
     @State private var kalemler: [Teklif.Kalem] = []
+    @State private var fiyatMetni: [String] = []   // yazılırken anında okunur (son yazılan fiyat kaybolmasın)
+    @FocusState private var odak: Int?
     @State private var paylasilan: PaylasimDosyasi?
     @State private var hata: String?
 
@@ -42,9 +44,10 @@ struct TeklifEkrani: View {
                         }
                         HStack {
                             Text("\(Self.sayi(kalemler[i].miktar)) \(kalemler[i].birim) ×").foregroundStyle(.secondary)
-                            TextField("Birim fiyat", value: Binding(get: { kalemler[i].birimFiyat }, set: { fiyatAyarla(i, $0) }),
-                                      format: .number.precision(.fractionLength(0...2)))
+                            TextField("Birim fiyat", text: Binding(get: { i < fiyatMetni.count ? fiyatMetni[i] : "" },
+                                                                   set: { fiyatMetniDegisti(i, $0) }))
                                 .keyboardType(.decimalPad)
+                                .focused($odak, equals: i)
                                 .frame(maxWidth: 110)
                                 .textFieldStyle(.roundedBorder)
                             Text("₺/\(kalemler[i].birim)").foregroundStyle(.secondary)
@@ -52,7 +55,7 @@ struct TeklifEkrani: View {
                         .font(.footnote)
                     }
                 }
-                .onDelete { kalemler.remove(atOffsets: $0) }
+                .onDelete { kalemler.remove(atOffsets: $0); fiyatMetni.remove(atOffsets: $0) }
             } header: {
                 Text("Kalemler")
             } footer: {
@@ -74,12 +77,16 @@ struct TeklifEkrani: View {
                     .disabled(kalemler.isEmpty)
             }
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Bitti") { odak = nil } }
+        }
         .navigationTitle("Fiyat teklifi")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             guard kalemler.isEmpty else { return }
             let f = Self.kayitliFiyatlar()
             kalemler = baslangic.map { var k = $0; k.birimFiyat = f[$0.ad] ?? 0; return k }
+            fiyatMetni = kalemler.map { $0.birimFiyat == 0 ? "" : Self.sayi($0.birimFiyat) }
             if musteri.isEmpty { musteri = (try? Depo.oku(klasor))?.ad ?? "" }
         }
         .sheet(item: $paylasilan) { PaylasimSayfasi(dosya: $0.url) }
@@ -90,6 +97,14 @@ struct TeklifEkrani: View {
 
     private func satir(_ a: String, _ t: Double) -> some View {
         HStack { Text(a); Spacer(); Text(Self.para(t)).monospacedDigit() }
+    }
+
+    private func fiyatMetniDegisti(_ i: Int, _ m: String) {
+        guard i < fiyatMetni.count else { return }
+        fiyatMetni[i] = m
+        var temiz = m.replacingOccurrences(of: " ", with: "")
+        if temiz.contains(",") { temiz = temiz.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".") } // 1.250,50
+        fiyatAyarla(i, Double(temiz) ?? 0)
     }
 
     private func fiyatAyarla(_ i: Int, _ f: Double) {
@@ -111,6 +126,7 @@ struct TeklifEkrani: View {
     static func sayi(_ x: Double) -> String { String(format: "%.2f", x).replacingOccurrences(of: ".", with: ",") }
 
     private func pdfPaylas() {
+        odak = nil
         let k = try? Depo.oku(klasor)
         let konsept = k?.konseptler?.first { $0.foto == fotoAdi }.flatMap { UIImage(contentsOfFile: klasor.appendingPathComponent($0.etkinDosya).path) }
         let veri = TeklifPDF.olustur(firma: firmaAdi, iletisim: firmaIletisim, musteri: musteri, proje: k?.ad ?? "",

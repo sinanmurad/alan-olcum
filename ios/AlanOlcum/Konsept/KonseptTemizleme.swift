@@ -4,7 +4,8 @@ import Foundation
 
 /// Konsept görselinden, sahaya konan yüksek objelerin (ağaç, saksı, çeşme…) bölgesini siler ve
 /// çevresindeki zeminle doldurur. Böylece zemin katmanına "yayılmış ağaç" düşmez, metraj da onu
-/// malzeme saymaz; objenin kendisi 3B modelle gösterilir. Objelerin güncel yeri kullanılır.
+/// malzeme saymaz; objenin kendisi 3B modelle gösterilir. Maske objenin konseptte boyandığı yerdedir
+/// (sahada taşınsa da orada kalır); sahada sonradan eklenen objeler konseptte olmadığı için maskelenmez.
 enum KonseptTemizleme {
     /// Objenin kaba yarıçapı (maske için; biraz cömert).
     static func yaricap(_ o: OlcumKaydi.KayitliObje) -> Double {
@@ -13,9 +14,15 @@ enum KonseptTemizleme {
         return max(0.2, o.boy * 0.5)
     }
 
+    static func boyaliYer(_ o: OlcumKaydi.KayitliObje) -> Nokta? {
+        guard let k = o.konseptKonumu else { return Nokta(o.x, o.y, o.z) }
+        return k.count == 3 ? Nokta(k[0], k[1], k[2]) : nil
+    }
+
     static func temiz(_ g: CGImage, kamera: FotoKamerasi, objeler: [OlcumKaydi.KayitliObje], enBoy: Int = 1600) -> CGImage {
-        let bolgeler = objeler.compactMap {
-            ObjeMaskesi.bolge(kamera: kamera, taban: Nokta($0.x, $0.y, $0.z), boy: $0.boy, yaricap: yaricap($0))
+        let bolgeler = objeler.compactMap { o -> ObjeMaskesi.Bolge? in
+            guard let taban = boyaliYer(o) else { return nil }
+            return ObjeMaskesi.bolge(kamera: kamera, taban: taban, boy: o.boy, yaricap: yaricap(o))
         }
         guard !bolgeler.isEmpty else { return g }
         let o = min(1, Double(enBoy) / Double(max(g.width, g.height)))

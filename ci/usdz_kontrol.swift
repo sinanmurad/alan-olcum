@@ -2,6 +2,7 @@
 // Kullanım: cp ci/usdz_kontrol.swift /tmp/uk/main.swift && swiftc /tmp/uk/main.swift ios/AlanOlcum/Konsept/USDZDisa.swift -o /tmp/uk/k && /tmp/uk/k <kütüphane.usdz>
 import CoreGraphics
 import Foundation
+import RealityKit
 import SceneKit
 
 func dur(_ m: String) -> Never { print("HATA: " + m); exit(1) }
@@ -39,4 +40,25 @@ print("ağ sayısı:", objeAgi, "sınır:", a, b)
 if !zeminBulundu { dur("zemin düğümü yok") }
 if objeAgi < 2 { dur("obje ağı yok") }
 if Float(b.y) - Float(a.y) < 0.5 { dur("obje boyu uygulanmamış") }
+// Zemin tek başına: dokusu RealityKit'te (Quick Look'un yığını) gerçekten yükleniyor mu, boyu 3 × 2 m mi?
+let yalnizZemin = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("zemin_test.usdz")
+do { try USDZDisa.yaz(zeminler: [zemin], objeler: [], hedef: yalnizZemin) } catch { dur("zemin yazılamadı: \(error)") }
+guard let e = try? Entity.load(contentsOf: yalnizZemin) else { dur("RealityKit zemin USDZ'yi açamadı") }
+let sinir = e.visualBounds(relativeTo: nil)
+print("RealityKit zemin sınırı:", sinir.extents)
+if abs(sinir.extents.x - 3) > 0.05 || abs(sinir.extents.z - 2) > 0.05 { dur("zemin ölçüsü bozuk") }
+var dokulu = 0, malzemeTurleri: [String] = []
+func gez(_ x: Entity) {
+    if let m = x as? ModelEntity {
+        for mat in m.model?.materials ?? [] {
+            malzemeTurleri.append(String(describing: type(of: mat)))
+            if let p = mat as? PhysicallyBasedMaterial, p.baseColor.texture != nil || p.emissiveColor.texture != nil { dokulu += 1 }
+            if let u = mat as? UnlitMaterial, u.color.texture != nil { dokulu += 1 }
+        }
+    }
+    x.children.forEach(gez)
+}
+gez(e)
+print("zemin malzemeleri:", malzemeTurleri, "dokulu:", dokulu)
+if dokulu == 0 { dur("zemin dokusu RealityKit'te yok") }
 print("USDZ TAMAM")
