@@ -4,6 +4,7 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
 import Vision
+setvbuf(stdout, nil, _IONBF, 0)
 
 let w = 640, h = 480
 // Doku zengin büyük görüntü; referans ve hedef aynı görüntünün kaydırılmış kırpıntıları.
@@ -49,7 +50,9 @@ func cevir(_ ters: Bool) -> Double {
     f.topLeft = uygula(CGPoint(x: 0, y: h)); f.topRight = uygula(CGPoint(x: w, y: h))
     f.bottomLeft = uygula(CGPoint(x: 0, y: 0)); f.bottomRight = uygula(CGPoint(x: w, y: 0))
     let ci = CIContext()
-    let cikti = ci.createCGImage(f.outputImage!.cropped(to: CGRect(x: 0, y: 0, width: w, height: h)), from: CGRect(x: 0, y: 0, width: w, height: h))!
+    print("köşeler (\(ters ? "ters" : "düz")):", f.topLeft, f.topRight, f.bottomLeft, f.bottomRight)
+    guard let o = f.outputImage, let cikti = ci.createCGImage(o.cropped(to: CGRect(x: 0, y: 0, width: w, height: h)), from: CGRect(x: 0, y: 0, width: w, height: h))
+    else { return .infinity }
     func piksel(_ g: CGImage) -> [UInt8] {
         var b = [UInt8](repeating: 0, count: w * h * 4)
         let c = CGContext(data: &b, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
