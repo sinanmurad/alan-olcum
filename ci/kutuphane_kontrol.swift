@@ -20,9 +20,6 @@ for id in idler {
         func gez(_ o: MDLObject) {
             if let m = o as? MDLMesh {
                 mesh += 1
-                for case let alt as MDLSubmesh in m.submeshes ?? [] {
-                    if alt.material?.property(with: .baseColor)?.type == .texture { doku += 1 }
-                }
             }
             for c in o.children.objects { gez(c) }
         }
@@ -33,6 +30,18 @@ for id in idler {
         let e = try Entity.load(contentsOf: url)
         let b = e.visualBounds(relativeTo: nil)
         rk = String(format: "RealityKit tamam, boy %.2f m", b.extents.y)
+        // Doku RealityKit'te gerçekten bağlı mı?
+        func dokuSay(_ x: Entity) -> Int {
+            var n = 0
+            if let m = x.components[ModelComponent.self] {
+                for mat in m.materials {
+                    if let p = mat as? PhysicallyBasedMaterial, p.baseColor.texture != nil { n += 1 }
+                    if let u = mat as? UnlitMaterial, u.color.texture != nil { n += 1 }
+                }
+            }
+            return n + x.children.reduce(0) { $0 + dokuSay($1) }
+        }
+        doku = dokuSay(e)
         if b.extents.y <= 0.01 { rk += " (BOŞ)"; hata += 1 }
     } catch {
         rk = "RealityKit HATA: \(error)"
@@ -41,7 +50,7 @@ for id in idler {
     let gerekliDoku = id.hasPrefix("ph_")
     if mesh == 0 { hata += 1 }
     if gerekliDoku && doku == 0 { hata += 1 }
-    print("\(id): ağ \(mesh), dokulu parça \(doku)\(gerekliDoku && doku == 0 ? " (DOKU YOK!)" : "") · \(rk)")
+    print("\(id): ağ \(mesh) (ModelIO), dokulu malzeme (RealityKit) \(doku)\(gerekliDoku && doku == 0 ? " (DOKU YOK!)" : "") · \(rk)")
 }
 if hata > 0 { print("SORUN: \(hata)"); exit(1) }
 print("TÜM MODELLER AÇILIYOR")
