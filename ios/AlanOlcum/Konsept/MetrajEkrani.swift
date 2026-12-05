@@ -22,6 +22,8 @@ struct MetrajEkrani: View {
     @State private var merkezler: [Kumeleme.Renk] = []
     @State private var adlar: [String] = []
     @State private var hucreler: [Nokta] = []
+    @State private var alanlar: [Double] = []
+    @State private var indeksler: [(Int, Int)] = []
     @State private var etiketler: [Int] = []       // hücre → küme (−1: fotoğrafta görünmüyor)
     @State private var hucreAlani = 0.0
     @State private var hucreBoyu = 0.25
@@ -47,7 +49,7 @@ struct MetrajEkrani: View {
                             }
                             .labelsHidden()
                             Spacer()
-                            Text(Bicim.metrekare(Double(etiketler.filter { $0 == i }.count) * hucreAlani))
+                            Text(Bicim.metrekare(toplamAlan { $0 == i }))
                                 .monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
@@ -60,7 +62,7 @@ struct MetrajEkrani: View {
                     ForEach(toplamlar, id: \.0) { ad, m2 in
                         HStack { Text(ad); Spacer(); Text(Bicim.metrekare(m2)).monospacedDigit() }
                     }
-                    let gorunmeyen = Double(etiketler.filter { $0 < 0 }.count) * hucreAlani
+                    let gorunmeyen = toplamAlan { $0 < 0 }
                     if gorunmeyen > 0.01 {
                         HStack { Text("Fotoğrafta görünmeyen alan").foregroundStyle(.secondary); Spacer(); Text(Bicim.metrekare(gorunmeyen)).foregroundStyle(.secondary) }
                     }
@@ -87,15 +89,20 @@ struct MetrajEkrani: View {
         .sheet(item: $paylasilan) { PaylasimSayfasi(dosya: $0.url) }
     }
 
+    /// Koşula uyan hücre parçalarının toplam alanı (ölçek düzeltmesi dahil).
+    private func toplamAlan(_ kosul: (Int) -> Bool) -> Double {
+        zip(etiketler, alanlar).reduce(0) { kosul($1.0) ? $0 + $1.1 * hucreAlani : $0 }
+    }
+
     private var toplamlar: [(String, Double)] {
         var t = [String: Double]()
-        for e in etiketler where e >= 0 && adlar[e] != Self.yokSay { t[adlar[e], default: 0] += hucreAlani }
+        for (e, a) in zip(etiketler, alanlar) where e >= 0 && adlar[e] != Self.yokSay { t[adlar[e], default: 0] += a * hucreAlani }
         return t.sorted { $0.value > $1.value }
     }
 
     private var sinirlar: [(String, Double)] {
-        let gorunen = zip(hucreler, etiketler).filter { $0.1 >= 0 && adlar[$0.1] != Self.yokSay }
-        let s = Kumeleme.sinirUzunluklari(hucreler: gorunen.map(\.0), adlar: gorunen.map { adlar[$0.1] }, hucre: hucreBoyu)
+        let gorunen = zip(indeksler, etiketler).filter { $0.1 >= 0 && adlar[$0.1] != Self.yokSay }
+        let s = Kumeleme.sinirUzunluklari(indeksler: gorunen.map(\.0), adlar: gorunen.map { adlar[$0.1] }, hucre: hucreBoyu)
         return s.map { ($0.key.replacingOccurrences(of: "|", with: " – "), $0.value * olcekKatsayisi) }.sorted { $0.1 > $1.1 }
     }
 
@@ -128,7 +135,9 @@ struct MetrajEkrani: View {
         }.value
         hucreler = ag.hucreler
         let olcek = k.olcekKatsayisi ?? 1                 // şeritle ölçek düzeltmesi
-        hucreAlani = ag.hucreAlani * olcek * olcek
+        hucreAlani = olcek * olcek                         // parça alanlarına çarpan
+        alanlar = ag.hucreAlanlari
+        indeksler = ag.hucreIndeksleri
         hucreBoyu = ag.hucreBoyu
         olcekKatsayisi = olcek
         merkezler = sonuc.0

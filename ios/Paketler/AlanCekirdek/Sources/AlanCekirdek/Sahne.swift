@@ -73,13 +73,16 @@ public struct FotoKamerasi {
     }
 }
 
-/// Zemin ağı: sınır çokgeninin içi, kare ızgara hücreleri (iki üçgen), yükseklikler ölçülen kotlardan.
+/// Zemin ağı: sınır çokgeninin içi, kare ızgarayla tam kesilmiş (sınırda basamak yok),
+/// yükseklikler ölçülen kotlardan.
 public struct ZeminAgi {
     public let noktalar: [Nokta]
     public let ucgenler: [UInt32]
-    /// Her hücrenin merkezi (dünya) ve plan alanı; metrajda kullanılır.
+    /// Her hücre parçasının ağırlık merkezi (dünya), plan alanı ve ızgara indeksi; metrajda kullanılır.
     public let hucreler: [Nokta]
-    public let hucreAlani: Double
+    public let hucreAlanlari: [Double]
+    public let hucreIndeksleri: [(Int, Int)]
+    public let hucreAlani: Double   // tam hücrenin alanı (h²)
     public let hucreBoyu: Double
 
     /// - Parameters:
@@ -88,35 +91,28 @@ public struct ZeminAgi {
     public init(sinir: [Nokta], kotlar: [Nokta], hucre: Double = 0.25) {
         hucreBoyu = hucre
         hucreAlani = hucre * hucre
-        guard sinir.count >= 3 else { noktalar = []; ucgenler = []; hucreler = []; return }
-        let x0 = sinir.map(\.x).min()!, x1 = sinir.map(\.x).max()!
-        let z0 = sinir.map(\.z).min()!, z1 = sinir.map(\.z).max()!
-        let nx = Int(((x1 - x0) / hucre).rounded(.up)), nz = Int(((z1 - z0) / hucre).rounded(.up))
         let idw = YerelIDW(kotlar)
-        var dizin = [Int: UInt32]()
-        var n: [Nokta] = [], u: [UInt32] = [], h: [Nokta] = []
-        func kose(_ i: Int, _ j: Int) -> UInt32 {
-            let anahtar = i * (nz + 2) + j
+        var dizin = [String: UInt32]()
+        var n: [Nokta] = [], u: [UInt32] = [], h: [Nokta] = [], a: [Double] = [], ij: [(Int, Int)] = []
+        func kose(_ q: Kesim.N2) -> UInt32 {
+            let anahtar = "\(Int((q.x * 1e5).rounded()))_\(Int((q.y * 1e5).rounded()))"
             if let k = dizin[anahtar] { return k }
-            let x = x0 + Double(i) * hucre, z = z0 + Double(j) * hucre
-            n.append(Nokta(x, idw.deger(x, z), z))
+            n.append(Nokta(q.x, idw.deger(q.x, q.y), q.y))
             let k = UInt32(n.count - 1)
             dizin[anahtar] = k
             return k
         }
-        for i in 0..<max(nx, 0) {
-            for j in 0..<max(nz, 0) {
-                let cx = x0 + (Double(i) + 0.5) * hucre, cz = z0 + (Double(j) + 0.5) * hucre
-                guard ZeminAgi.icinde(cx, cz, sinir) else { continue }
-                let a = kose(i, j), b = kose(i + 1, j), c = kose(i + 1, j + 1), d = kose(i, j + 1)
-                // yukarıdan bakınca saat yönünün tersi (normal +Y)
-                u += [a, d, c, a, c, b]
-                h.append(Nokta(cx, idw.deger(cx, cz), cz))
-            }
+        for p in Kesim.parcalar(sinir.map { (x: $0.x, y: $0.z) }, hucre: hucre) {
+            for q in p.ucgenler { u.append(kose(q)) }
+            h.append(Nokta(p.merkez.x, idw.deger(p.merkez.x, p.merkez.y), p.merkez.y))
+            a.append(p.alan)
+            ij.append((p.i, p.j))
         }
         noktalar = n
         ucgenler = u
         hucreler = h
+        hucreAlanlari = a
+        hucreIndeksleri = ij
     }
 
     /// Ters mesafe ağırlıklı yükseklik (x-z düzleminde).
@@ -197,19 +193,15 @@ public enum Kumeleme {
     }
 
     /// Izgarada komşu iki hücre farklı malzemedeyse aradaki kenar o iki malzemenin sınırıdır (ör. çim–taş yol = bordür).
-    /// - Returns: [("A|B", metre)] — adlar alfabetik sıralı.
-    public static func sinirUzunluklari(hucreler: [Nokta], adlar: [String], hucre: Double) -> [String: Double] {
+    /// - Returns: ["A|B": metre] — adlar alfabetik sıralı.
+    public static func sinirUzunluklari(indeksler: [(Int, Int)], adlar: [String], hucre: Double) -> [String: Double] {
         var harita = [String: String]()
-        func anahtar(_ p: Nokta) -> String { "\(Int((p.x / hucre).rounded(.down)))_\(Int((p.z / hucre).rounded(.down)))" }
-        func ij(_ p: Nokta) -> (Int, Int) { (Int((p.x / hucre).rounded(.down)), Int((p.z / hucre).rounded(.down))) }
-        for (p, a) in zip(hucreler, adlar) { harita[anahtar(p)] = a }
+        for (k, a) in zip(indeksler, adlar) { harita["\(k.0)_\(k.1)"] = a }
         var sonuc = [String: Double]()
-        for (p, a) in zip(hucreler, adlar) {
-            let (i, j) = ij(p)
+        for (k, a) in zip(indeksler, adlar) {
             for (di, dj) in [(1, 0), (0, 1)] {
-                guard let b = harita["\(i + di)_\(j + dj)"], b != a else { continue }
-                let k = [a, b].sorted().joined(separator: "|")
-                sonuc[k, default: 0] += hucre
+                guard let b = harita["\(k.0 + di)_\(k.1 + dj)"], b != a else { continue }
+                sonuc[[a, b].sorted().joined(separator: "|"), default: 0] += hucre
             }
         }
         return sonuc

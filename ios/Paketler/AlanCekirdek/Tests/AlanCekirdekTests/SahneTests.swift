@@ -60,8 +60,19 @@ final class SahneTests: XCTestCase {
     func testZeminAgiVeKesisim() {
         let s = [Nokta(0, 0, 0), Nokta(4, 0, 0), Nokta(4, 0, -3), Nokta(0, 0, -3)]
         let ag = ZeminAgi(sinir: s, kotlar: s, hucre: 0.25)
-        XCTAssertEqual(Double(ag.hucreler.count) * ag.hucreAlani, 12, accuracy: 1e-9)
-        XCTAssertEqual(ag.ucgenler.count, ag.hucreler.count * 6)
+        XCTAssertEqual(ag.hucreAlanlari.reduce(0, +), 12, accuracy: 1e-9)
+        XCTAssertEqual(ag.ucgenler.count % 3, 0)
+        // Izgaraya hizasız, döndürülmüş ve içbükey (L) sınır: alan tam tutar, sınırda basamak yok.
+        let L = [Nokta(0.13, 0, 0.07), Nokta(3.13, 0, 0.07), Nokta(3.13, 0, -1.43), Nokta(1.63, 0, -1.43), Nokta(1.63, 0, -2.93), Nokta(0.13, 0, -2.93)]
+        let agL = ZeminAgi(sinir: L, kotlar: L, hucre: 0.25)
+        XCTAssertEqual(agL.hucreAlanlari.reduce(0, +), 3 * 1.5 + 1.5 * 1.5, accuracy: 1e-9)
+        var ucgenAlani = 0.0
+        for k in stride(from: 0, to: agL.ucgenler.count, by: 3) {
+            let a = agL.noktalar[Int(agL.ucgenler[k])], b = agL.noktalar[Int(agL.ucgenler[k + 1])], c = agL.noktalar[Int(agL.ucgenler[k + 2])]
+            ucgenAlani += abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2
+        }
+        XCTAssertEqual(ucgenAlani, 6.75, accuracy: 1e-9)
+
         let p = ag.kesisim(baslangic: Nokta(1, 2, -1), yon: Nokta(0, -1, 0))!
         XCTAssertEqual(p.y, 0, accuracy: 1e-9)
         XCTAssertNil(ag.kesisim(baslangic: Nokta(10, 2, -1), yon: Nokta(0, -1, 0)))
@@ -75,8 +86,7 @@ final class SahneTests: XCTestCase {
         XCTAssertEqual(Set(e.prefix(30)).count, 1)
         XCTAssertNotEqual(e[0], e[39])
         // 2×1 hücre: çim | taş → aradaki sınır bir hücre boyu.
-        let h = [Nokta(0.125, 0, 0.125), Nokta(0.375, 0, 0.125)]
-        let s = Kumeleme.sinirUzunluklari(hucreler: h, adlar: ["Çim", "Taş"], hucre: 0.25)
+        let s = Kumeleme.sinirUzunluklari(indeksler: [(0, 0), (1, 0)], adlar: ["Çim", "Taş"], hucre: 0.25)
         XCTAssertEqual(s["Taş|Çim"] ?? s["Çim|Taş"], 0.25)
     }
 }

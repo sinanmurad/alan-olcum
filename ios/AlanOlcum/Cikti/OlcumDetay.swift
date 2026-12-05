@@ -222,7 +222,7 @@ struct PlanCizimi: View {
 enum PlanCizer {
     static func donusum(_ plan: Plan, alan: CGRect) -> (Double, Double) -> CGPoint {
         let (u0, v0, u1, v1) = plan.kutu
-        let pay: CGFloat = 44
+        let pay: CGFloat = 60
         let w = max(u1 - u0, 0.5), h = max(v1 - v0, 0.5)
         let olcek = min((alan.width - 2 * pay) / w, (alan.height - 2 * pay) / h)
         let ox = alan.minX + (alan.width - CGFloat(w) * olcek) / 2
@@ -241,14 +241,27 @@ enum PlanCizer {
             if plan.kapali { yol.closeSubpath(); ctx.fill(yol, with: .color(yesil.opacity(0.08))) }
             ctx.stroke(yol, with: .color(yesil), lineWidth: 2)
         }
+        // Etiketler çizgiye binmesin: şeklin ağırlık merkezinden dışa doğru itilir.
+        let n = Double(max(plan.sinir.count, 1))
+        let orta = t(plan.sinir.map(\.u).reduce(0, +) / n, plan.sinir.map(\.v).reduce(0, +) / n)
+        func disari(_ p: CGPoint, _ mesafe: CGFloat) -> CGPoint {
+            let dx = p.x - orta.x, dy = p.y - orta.y, l = max(hypot(dx, dy), 0.001)
+            return CGPoint(x: p.x + dx / l * mesafe, y: p.y + dy / l * mesafe)
+        }
         for (a, b, l) in plan.kenarlar {
-            let m = t((a.u + b.u) / 2, (a.v + b.v) / 2)
-            ctx.draw(Text(Bicim.metre(l)).font(.system(size: 11, weight: .semibold)).foregroundColor(.black), at: CGPoint(x: m.x, y: m.y - 9))
+            let pa = t(a.u, a.v), pb = t(b.u, b.v)
+            let m = CGPoint(x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2)
+            // kenara dik, dışa bakan yön
+            var nx = -(pb.y - pa.y), ny = pb.x - pa.x
+            let nl = max(hypot(nx, ny), 0.001); nx /= nl; ny /= nl
+            if (m.x - orta.x) * nx + (m.y - orta.y) * ny < 0 { nx = -nx; ny = -ny }
+            ctx.draw(Text(Bicim.metre(l)).font(.system(size: 11, weight: .semibold)).foregroundColor(.black),
+                     at: CGPoint(x: m.x + nx * 16, y: m.y + ny * 12))
         }
         for p in plan.sinir {
             let c = t(p.u, p.v)
             ctx.fill(Path(ellipseIn: CGRect(x: c.x - 3, y: c.y - 3, width: 6, height: 6)), with: .color(yesil))
-            ctx.draw(Text("\(p.ad) \(Zemin.kotMetni(p.kot))").font(.system(size: 9)).foregroundColor(.gray), at: CGPoint(x: c.x, y: c.y + 10))
+            ctx.draw(Text("\(p.ad) \(Zemin.kotMetni(p.kot))").font(.system(size: 9)).foregroundColor(.gray), at: disari(c, 22))
         }
         for p in plan.kotNoktalari {
             let c = t(p.u, p.v)
@@ -260,7 +273,7 @@ enum PlanCizer {
             var ucgen = Path()
             ucgen.move(to: CGPoint(x: c.x, y: c.y - 6)); ucgen.addLine(to: CGPoint(x: c.x + 6, y: c.y + 5)); ucgen.addLine(to: CGPoint(x: c.x - 6, y: c.y + 5)); ucgen.closeSubpath()
             ctx.fill(ucgen, with: .color(.orange))
-            ctx.draw(Text("±0.00").font(.system(size: 10, weight: .bold)).foregroundColor(.orange), at: CGPoint(x: c.x, y: c.y - 14))
+            ctx.draw(Text("±0.00").font(.system(size: 10, weight: .bold)).foregroundColor(.orange), at: CGPoint(x: c.x + 22, y: c.y - 10))
         }
     }
 }

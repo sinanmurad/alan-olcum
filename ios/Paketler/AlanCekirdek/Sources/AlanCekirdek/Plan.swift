@@ -118,21 +118,12 @@ public enum Hafriyat {
     /// Doğruluk kot noktalarının sıklığına bağlıdır: zemini temsil eden yeterli nokta yoksa sonuç kaba olur.
     public static func hesapla(_ plan: Plan, hedefKot: Double, hucre: Double = 0.25) -> Sonuc? {
         guard plan.kapali, plan.sinir.count >= 3, hucre > 0 else { return nil }
-        let (u0, v0, u1, v1) = (plan.sinir.map(\.u).min()!, plan.sinir.map(\.v).min()!, plan.sinir.map(\.u).max()!, plan.sinir.map(\.v).max()!)
         var kazi = 0.0, dolgu = 0.0, alan = 0.0
-        let a = hucre * hucre
-        var u = u0 + hucre / 2
-        while u < u1 {
-            var v = v0 + hucre / 2
-            while v < v1 {
-                if plan.icinde(u, v) {
-                    let f = plan.zeminKotu(u, v) - hedefKot
-                    if f > 0 { kazi += f * a } else { dolgu += -f * a }
-                    alan += a
-                }
-                v += hucre
-            }
-            u += hucre
+        // Sınırla tam kesilmiş hücre parçaları: toplam alan ölçülen alana eşit.
+        for p in Kesim.parcalar(plan.sinir.map { (x: $0.u, y: $0.v) }, hucre: hucre) {
+            let f = plan.zeminKotu(p.merkez.x, p.merkez.y) - hedefKot
+            if f > 0 { kazi += f * p.alan } else { dolgu += -f * p.alan }
+            alan += p.alan
         }
         return Sonuc(kaziM3: kazi, dolguM3: dolgu, alanM2: alan, hucreM: hucre)
     }
