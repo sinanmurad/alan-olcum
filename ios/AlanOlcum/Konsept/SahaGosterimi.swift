@@ -1,6 +1,7 @@
 import AlanCekirdek
 import ARKit
 import Combine
+import Metal
 import RealityKit
 import SwiftUI
 
@@ -19,6 +20,17 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var secili: String?
     @Published private(set) var seciliAd: String?
     private var zeminKotu: YerelIDW?
+
+    // Görünüm katmanları (varsayılan kapalı; kayda yazılmaz)
+    @Published var gece = false { didSet { geceUygula() } }
+    @Published var yil: Double = 0 { didSet { buyumeUygula() } }
+    @Published private(set) var kayitta = false
+    @Published var video: PaylasimDosyasi?
+    @Published var uyari: String?
+    private var geceModu: GeceModu?
+    private var cesmeler: [String: CesmeEfekti] = [:]
+    private var guncellemeAbonesi: Cancellable?
+    private let el = ElTakibi()
 
     let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
     private let kok = AnchorEntity(world: .zero)
@@ -53,6 +65,18 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         arView.scene.addAnchor(kok)
         kok.addChild(zemin)
         kok.addChild(objeler)
+        guncellemeAbonesi = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] e in
+            self?.cesmeler.values.forEach { $0.guncelle(Float(e.deltaTime)) }
+        }
+    }
+
+    // Çeşmeye el ile dokunma: yalnız sahada çeşme varsa, saniyede ~6 kare.
+    func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        guard !cesmeler.isEmpty, konseptGorunur else { return }
+        el.isle(frame, gorunum: arView) { [weak self] uclar in
+            guard let self else { return }
+            for u in uclar { for c in self.cesmeler.values { if let p = c.suNoktasi(u) { c.dokun(yerel: p) } } }
+        }
     }
 
     func durdur() { arView.session.pause() }
@@ -77,7 +101,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         let parca = zeminiKur()
         var yuklenemeyen: [String] = []
         for o in k.objeler ?? [] {
-            if let e = Kutuphane.varlik(o) { objeyiSahneyeKoy(e) } else { yuklenemeyen.append(Kutuphane.oge(o.tur)?.ad ?? o.tur) }
+            if let e = Kutuphane.varlik(o) { objeyiSahneyeKoy(e, o) } else { yuklenemeyen.append(Kutuphane.oge(o.tur)?.ad ?? o.tur) }
         }
         hazir = true
         if parca == 0 && (k.objeler ?? []).isEmpty {
@@ -107,8 +131,15 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
 
     // MARK: - Objeleri sahada düzenleme
 
-    private func objeyiSahneyeKoy(_ e: ModelEntity) {
+    private func objeyiSahneyeKoy(_ e: ModelEntity, _ o: OlcumKaydi.KayitliObje) {
         objeler.addChild(e)
+        if GeceModu.lambaMi(o.tur) {
+            let isik = GeceModu.lambaIsigi(boy: Float(o.boy))
+            isik.isEnabled = gece
+            e.addChild(isik)
+        }
+        if o.tur == "cesme" { cesmeler[o.id] = CesmeEfekti(kap: e, boy: o.boy) }
+        e.scale = SIMD3<Float>(repeating: BuyumeGorunumu.katsayi(tur: o.tur, yil: yil))
         for g in arView.installGestures([.translation, .rotation], for: e) {
             g.addTarget(self, action: #selector(hareket(_:)))
         }
@@ -118,6 +149,10 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         var e = arView.entity(at: g.location(in: arView))
         while let x = e, !(x.parent === objeler) { e = x.parent }
         if let kap = e, let id = Optional(kap.name), kayit?.objeler?.contains(where: { $0.id == id }) == true {
+            // Çeşmeye ekrandan dokunma: el görünmese de su halkası ve titreşim.
+            if let c = cesmeler[id], let isabet = arView.hitTest(g.location(in: arView)).first {
+                c.ekranDokunusu(dunya: isabet.position)
+            }
             secili = id
             let tur = kayit?.objeler?.first { $0.id == id }?.tur ?? ""
             seciliAd = Kutuphane.oge(tur)?.ad ?? tur
@@ -163,7 +198,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         let y = zeminKotu.map { $0.deger(Double(c.x), Double(c.z)) } ?? Double(c.y)
         let o = OlcumKaydi.KayitliObje(id: UUID().uuidString, tur: tur, x: Double(c.x), y: y, z: Double(c.z), boy: boy)
         guard let e = Kutuphane.varlik(o) else { durum = String(localized: "Model yüklenemedi:") + " " + tur; return }
-        objeyiSahneyeKoy(e)
+        objeyiSahneyeKoy(e, o)
         k.objeler = (k.objeler ?? []) + [o]
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
@@ -175,6 +210,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     func seciliyiSil() {
         guard let id = secili, var k = kayit else { return }
         objeler.children.first { $0.name == id }?.removeFromParent()
+        cesmeler[id] = nil
         k.objeler = (k.objeler ?? []).filter { $0.id != id }
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
@@ -184,6 +220,43 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     var proje: ProjeTuru { kayit?.projeTuru ?? .bahce }
+
+    // MARK: - Gece, büyüme, video
+
+    private func geceUygula() {
+        if gece {
+            if geceModu == nil { geceModu = GeceModu(cihaz: MTLCreateSystemDefaultDevice()) }
+            if let g = geceModu, g.hazir {
+                arView.renderCallbacks.postProcess = { [weak g] c in g?.uygula(c) }
+            } else {
+                uyari = String(localized: "Gece görünümü bu cihazda açılamadı; yalnız lambalar yanar.")
+            }
+        } else {
+            arView.renderCallbacks.postProcess = nil
+        }
+        for e in objeler.children { e.children.first { $0.name == "geceIsigi" }?.isEnabled = gece }
+    }
+
+    private func buyumeUygula() {
+        for o in kayit?.objeler ?? [] {
+            objeler.children.first { $0.name == o.id }?.scale = SIMD3<Float>(repeating: BuyumeGorunumu.katsayi(tur: o.tur, yil: yil))
+        }
+    }
+
+    func kaydiBaslat() {
+        secili = nil
+        seciliAd = nil
+        EkranKaydi.baslat { [weak self] hata in
+            if let hata { self?.uyari = hata } else { self?.kayitta = true }
+        }
+    }
+
+    func kaydiDurdur() {
+        EkranKaydi.durdur { [weak self] url, hata in
+            self?.kayitta = false
+            if let url { self?.video = PaylasimDosyasi(url: url) } else { self?.uyari = hata ?? String(localized: "Video kaydedilemedi.") }
+        }
+    }
 
     private func opaklikUygula() {
         for case let m as ModelEntity in zemin.children {
@@ -201,10 +274,27 @@ struct SahaGosterimi: View {
 
     init(klasor: URL) { _m = StateObject(wrappedValue: GosterimModeli(klasor: klasor)) }
 
+    /// Kayıt sırasında ekranda yalnız önce/sonra ve durdur düğmeleri kalır (videoya az şey girer).
+    private var kayitKatmani: some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 16) {
+                Button { m.konseptGorunur.toggle() } label: {
+                    Text(m.konseptGorunur ? "Önceki hal" : "Konsept").font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
+                Button { m.kaydiDurdur() } label: { Image(systemName: "stop.circle.fill").font(.system(size: 44)).foregroundStyle(.red) }
+            }
+            .padding(.bottom, 24)
+        }
+    }
+
     var body: some View {
         ZStack {
             ARKap(arView: m.arView).ignoresSafeArea()
-            if m.hazir { Nisangah(bulundu: true).opacity(0.7) } // "+" ile eklenen obje buraya konur
+            if m.hazir && !m.kayitta { Nisangah(bulundu: true).opacity(0.7) } // "+" ile eklenen obje buraya konur
+            if m.kayitta { kayitKatmani } else {
             VStack(spacing: 10) {
                 HStack {
                     Button { kapat() } label: {
@@ -233,6 +323,8 @@ struct SahaGosterimi: View {
                                 Text("Objeye dokun: seç, sürükle, döndür").font(.caption).foregroundStyle(.secondary)
                                 Spacer()
                             }
+                            Button { m.kaydiBaslat() } label: { Image(systemName: "record.circle").foregroundStyle(.red) }
+                                .buttonStyle(YuvarlakDugme())
                             Button { ekleAcik = true } label: { Image(systemName: "plus") }
                                 .buttonStyle(YuvarlakDugme())
                         }
@@ -245,6 +337,14 @@ struct SahaGosterimi: View {
                             Image(systemName: "circle.lefthalf.filled")
                             Slider(value: $m.opaklik, in: 0.2...1)
                         }
+                        DisclosureGroup("Görünüm: gece, büyüme") {
+                            Toggle("Gece görünümü (lambalar yanar)", isOn: $m.gece).font(.footnote)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(m.yil == 0 ? "Bitkiler: dikim günü" : "Bitkiler: \(Int(m.yil)) yıl sonra (tahmini)").font(.footnote)
+                                Slider(value: $m.yil, in: 0...5, step: 1)
+                            }
+                        }
+                        .font(.footnote)
                         DisclosureGroup("Sorun giderme") {
                             Toggle("Konsept baş aşağı görünüyorsa çevir", isOn: $m.vCevir).font(.footnote)
                         }
@@ -255,11 +355,16 @@ struct SahaGosterimi: View {
                 }
             }
             .padding()
+            }
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { m.baslat() }
         .onDisappear { m.durdur() }
+        .sheet(item: $m.video) { PaylasimSayfasi(dosya: $0.url) }
+        .alert("Bilgi", isPresented: Binding(get: { m.uyari != nil }, set: { if !$0 { m.uyari = nil } })) {
+            Button("Tamam", role: .cancel) {}
+        } message: { Text(m.uyari ?? "") }
         .sheet(isPresented: $ekleAcik) {
             ObjeSecici(proje: m.proje) { tur, boy in m.ekle(tur: tur, boy: boy) }
         }

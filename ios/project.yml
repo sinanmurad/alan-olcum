@@ -36,6 +36,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSCameraUsageDescription: Alanı ölçmek ve tasarımı gerçek ölçüsünde göstermek için kamera kullanılır.
+        NSPhotoLibraryAddUsageDescription: Sahada çektiğin tasarım videosunu Fotoğraflar'a kaydetmek için.
         ITSAppUsesNonExemptEncryption: false
         UIRequiredDeviceCapabilities: [arkit]
         UILaunchScreen: {}
