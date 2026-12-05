@@ -51,12 +51,32 @@
         }
       }
     },
+    "Ahşap bank": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wooden bench"
+          }
+        }
+      }
+    },
     "Ahşap deck": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Timber deck"
+          }
+        }
+      }
+    },
+    "Ahşap saksı kutusu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wooden planter box"
           }
         }
       }
@@ -77,6 +97,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Site Measure"
+          }
+        }
+      }
+    },
+    "Alan Ölçüm Pro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alan Ölçüm Pro"
+          }
+        }
+      }
+    },
+    "Antoryum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthurium"
           }
         }
       }
@@ -121,6 +161,36 @@
         }
       }
     },
+    "Ağaç (geniş taçlı)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tree (broad crown)"
+          }
+        }
+      }
+    },
+    "Ağaç (ince, genç)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tree (slender, young)"
+          }
+        }
+      }
+    },
+    "Bahçe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garden"
+          }
+        }
+      }
+    },
     "Bank": {
       "localizations": {
         "en": {
@@ -151,12 +221,32 @@
         }
       }
     },
+    "Bistro masa takımı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bistro table set"
+          }
+        }
+      }
+    },
     "Bitki": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Plant"
+          }
+        }
+      }
+    },
+    "Bitki / saksı alanı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plants / planters"
           }
         }
       }
@@ -177,6 +267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bollard light"
+          }
+        }
+      }
+    },
+    "Bolar (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bollard (schematic)"
           }
         }
       }
@@ -241,12 +341,42 @@
         }
       }
     },
+    "Duvar dibine / köşeye yapış": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snap to wall base / corner"
+          }
+        }
+      }
+    },
+    "Duvar dibine yapıştı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snapped to wall base"
+          }
+        }
+      }
+    },
     "Döndür 90°": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Rotate 90°"
+          }
+        }
+      }
+    },
+    "Düzeltmeyi kaldır": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove correction"
           }
         }
       }
@@ -267,6 +397,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add"
+          }
+        }
+      }
+    },
+    "Eğrelti": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fern"
+          }
+        }
+      }
+    },
+    "Fark tek tip bir ölçek kayması değil: \"Tekrar ölç\" görünen kenarın köşelerini yeniden işaretle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The difference is not a uniform scale drift: re-mark the corners of the edge showing \"Re-measure\"."
+          }
+        }
+      }
+    },
+    "Fener": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lantern"
           }
         }
       }
@@ -371,6 +531,26 @@
         }
       }
     },
+    "Hafriyat ve konsepten metraj": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cut/fill and quantities from concept"
+          }
+        }
+      }
+    },
+    "Halı / kilim": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rug"
+          }
+        }
+      }
+    },
     "Hata": {
       "localizations": {
         "en": {
@@ -431,12 +611,32 @@
         }
       }
     },
+    "Kalatya": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calathea"
+          }
+        }
+      }
+    },
     "Kapat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        }
+      }
+    },
+    "Kaya": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boulder"
           }
         }
       }
@@ -471,12 +671,32 @@
         }
       }
     },
+    "Klasik aydınlatma direği": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic lamp post"
+          }
+        }
+      }
+    },
     "Konsept": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Concept"
+          }
+        }
+      }
+    },
+    "Konsept baş aşağı görünüyorsa çevir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flip if the concept looks upside down"
           }
         }
       }
@@ -507,6 +727,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not process the concept."
+          }
+        }
+      }
+    },
+    "Konsepti sahada AR ile gösterme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the concept on site in AR"
+          }
+        }
+      }
+    },
+    "Konseptte belirgin yeni bir dikey obje bulunamadı. Objeleri dokunarak yerleştirebilirsin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No distinct new upright object found in the concept. You can place objects by tapping."
           }
         }
       }
@@ -561,6 +801,16 @@
         }
       }
     },
+    "Kotlu plan, PDF ve DXF": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Levelled plan, PDF and DXF"
+          }
+        }
+      }
+    },
     "Köşe burası": {
       "localizations": {
         "en": {
@@ -571,12 +821,82 @@
         }
       }
     },
+    "Köşe payı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corner offset"
+          }
+        }
+      }
+    },
+    "Köşeye ulaşamayıp noktaları içeriden işaretlediysen o mesafeyi yaz; kenarlar her yönde o kadar dışa alınır.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you couldn't reach the corners and marked points inside, enter that distance; edges are moved out by it."
+          }
+        }
+      }
+    },
+    "Köşeye ulaşamayıp noktaları içeriden işaretlediysen o mesafeyi yaz; sınır her yönde o kadar dışa alınır.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you couldn't reach the corners and marked points inside, enter that distance; the boundary is moved out by it."
+          }
+        }
+      }
+    },
+    "Köşeye yapıştı": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snapped to corner"
+          }
+        }
+      }
+    },
+    "Kütük": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tree stump"
+          }
+        }
+      }
+    },
+    "Kış bahçesi / teras / balkon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservatory / terrace / balcony"
+          }
+        }
+      }
+    },
     "Lavanta": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Lavender"
+          }
+        }
+      }
+    },
+    "Lavanta (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lavender (schematic)"
           }
         }
       }
@@ -607,6 +927,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thuja / cypress"
+          }
+        }
+      }
+    },
+    "Mazı / servi (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thuja / cypress (schematic)"
+          }
+        }
+      }
+    },
+    "Mermer / açık zemin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marble / light floor"
           }
         }
       }
@@ -731,12 +1071,42 @@
         }
       }
     },
+    "Otomatik hizalamayı kullan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use automatic alignment"
+          }
+        }
+      }
+    },
     "Palmiye": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Palm"
+          }
+        }
+      }
+    },
+    "Palmiye (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palm (schematic)"
+          }
+        }
+      }
+    },
+    "Para ağacı (pachira)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Money tree (pachira)"
           }
         }
       }
@@ -751,12 +1121,52 @@
         }
       }
     },
+    "Pergola 3×3 m (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergola 3×3 m (schematic)"
+          }
+        }
+      }
+    },
+    "Peyzaj": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Landscape"
+          }
+        }
+      }
+    },
     "Plan, PDF/DXF, hafriyat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Plan, PDF/DXF, cut/fill"
+          }
+        }
+      }
+    },
+    "Pro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro"
+          }
+        }
+      }
+    },
+    "Saha haritası kaydedilemedi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site map could not be saved"
           }
         }
       }
@@ -811,12 +1221,72 @@
         }
       }
     },
+    "Saksı / tarh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planter"
+          }
+        }
+      }
+    },
     "Saksıda bitki": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Potted plant"
+          }
+        }
+      }
+    },
+    "Saksıda singonyum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potted syngonium"
+          }
+        }
+      }
+    },
+    "Saksıda sukulent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potted succulent"
+          }
+        }
+      }
+    },
+    "Saksıda süs bitkisi (büyük)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potted ornamental plant (large)"
+          }
+        }
+      }
+    },
+    "Satın alımları geri yükle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore purchases"
+          }
+        }
+      }
+    },
+    "Seramik / karo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ceramic / tile"
           }
         }
       }
@@ -831,12 +1301,42 @@
         }
       }
     },
+    "Sorun giderme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Troubleshooting"
+          }
+        }
+      }
+    },
     "Su / havuz": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Water / pool"
+          }
+        }
+      }
+    },
+    "Su öğesi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water feature"
+          }
+        }
+      }
+    },
+    "Suni çim": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artificial grass"
           }
         }
       }
@@ -961,6 +1461,16 @@
         }
       }
     },
+    "Tekrar dene": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
     "Telefonu yavaşça gezdir": {
       "localizations": {
         "en": {
@@ -977,6 +1487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Soil"
+          }
+        }
+      }
+    },
+    "Tüm kütüphaneyi göster": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show entire library"
           }
         }
       }
@@ -1011,6 +1531,26 @@
         }
       }
     },
+    "Yeni bahçe ölçümü": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New garden survey"
+          }
+        }
+      }
+    },
+    "Yeni kış bahçesi / teras / balkon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New conservatory / terrace / balcony"
+          }
+        }
+      }
+    },
     "Yeni ölçüm": {
       "localizations": {
         "en": {
@@ -1027,6 +1567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Place again"
+          }
+        }
+      }
+    },
+    "Yine de çık": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave anyway"
           }
         }
       }
@@ -1051,6 +1601,16 @@
         }
       }
     },
+    "Yüksek ahşap tarh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tall wooden planter"
+          }
+        }
+      }
+    },
     "Yüzey aranıyor: telefonu yavaşça gezdir": {
       "localizations": {
         "en": {
@@ -1067,6 +1627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not enough surface detail; add light or try another angle"
+          }
+        }
+      }
+    },
+    "Zemin burada daha alçak: gerçek yüzey kullanıldı. Arazi eğimliyse zemin kilidini kapat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ground is lower here: the real surface was used. Turn off floor lock on sloped terrain."
           }
         }
       }
@@ -1101,6 +1671,16 @@
         }
       }
     },
+    "Zeytin ağacı (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olive tree (schematic)"
+          }
+        }
+      }
+    },
     "±0.00": {
       "localizations": {
         "en": {
@@ -1121,6 +1701,16 @@
         }
       }
     },
+    "Çakıl / dekoratif taş": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravel / decorative stone"
+          }
+        }
+      }
+    },
     "Çalı": {
       "localizations": {
         "en": {
@@ -1131,12 +1721,42 @@
         }
       }
     },
+    "Çalı (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shrub (schematic)"
+          }
+        }
+      }
+    },
     "Çim": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Lawn"
+          }
+        }
+      }
+    },
+    "Ölçek düzeltmesi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scale correction"
+          }
+        }
+      }
+    },
+    "Ölçek düzeltmesini uygula": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply scale correction"
           }
         }
       }
@@ -1157,6 +1777,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Measurements"
+          }
+        }
+      }
+    },
+    "Ölçüler kaydedildi, ama sahayı tanıma haritası alınamadı; konsepti sahada gösterme bu ölçümde çalışmaz. Telefonu alanın etrafında yavaşça gezdirip tekrar dene.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Measurements were saved, but the site recognition map could not be captured; on-site concept view won't work for this survey. Slowly move the phone around the area and try again."
+          }
+        }
+      }
+    },
+    "Ölçüm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Survey"
           }
         }
       }
@@ -1327,6 +1967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sun lounger"
+          }
+        }
+      }
+    },
+    "Şezlong (şematik)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sun lounger (schematic)"
           }
         }
       }
