@@ -49,7 +49,7 @@ final class Kaydedici {
             let goruntu = CIImage(cvPixelBuffer: tampon)
             guard let renk = CGColorSpace(name: CGColorSpace.sRGB),
                   let veri = self.ci.jpegRepresentation(of: goruntu, colorSpace: renk,
-                                                         options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9])
+                                                         options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.6])
             else { return }
             try? veri.write(to: self.klasor.appendingPathComponent("kareler").appendingPathComponent(ad))
             let satir: [String: Any] = [

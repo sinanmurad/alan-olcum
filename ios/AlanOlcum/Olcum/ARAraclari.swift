@@ -24,13 +24,20 @@ enum ARAraclari {
     }
 
     /// Ekran ortasından yüzeye ışın. Yüzey bulunamazsa nil: tahmini nokta konulmaz.
-    static func ortadanIsin(_ arView: ARView) -> SIMD3<Float>? {
+    /// `hizalama` .horizontal ise duvarlar yok sayılır (zemin ve yatay yüzeyler).
+    static func ortadanIsin(_ arView: ARView, hizalama: ARRaycastQuery.TargetAlignment = .any) -> SIMD3<Float>? {
         let orta = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
-        let sonuc = arView.raycast(from: orta, allowing: .existingPlaneGeometry, alignment: .any).first
-            ?? arView.raycast(from: orta, allowing: .estimatedPlane, alignment: .any).first
+        let sonuc = arView.raycast(from: orta, allowing: .existingPlaneGeometry, alignment: hizalama).first
+            ?? arView.raycast(from: orta, allowing: .estimatedPlane, alignment: hizalama).first
         guard let s = sonuc else { return nil }
         let c = s.worldTransform.columns.3
         return SIMD3<Float>(c.x, c.y, c.z)
+    }
+
+    /// Ekran ortasından geçen kamera ışını (başlangıç, birim yön).
+    static func kameraIsini(_ arView: ARView) -> (baslangic: SIMD3<Float>, yon: SIMD3<Float>)? {
+        guard let r = arView.ray(through: CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)) else { return nil }
+        return (r.origin, simd_normalize(r.direction))
     }
 
     static func kure(_ renk: UIColor, yaricap: Float = 0.012) -> ModelEntity {

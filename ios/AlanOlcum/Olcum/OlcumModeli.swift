@@ -5,28 +5,50 @@ import RealityKit
 import SwiftUI
 
 /// Ölçüm ekranının durumu ve AR mantığı.
-/// Akış: nişangâh yüzeye oturur → "Nokta ekle" → noktalar arası mesafe anında hesaplanır.
+/// Akış (sistem tarifi, Saha 1):
+///   1. Sıfır noktası (±0.00, ör. kapı eşiği) — atlanırsa ilk sınır noktası ±0.00 sayılır.
+///   2. Sınır noktaları — zemine kilitli; ilk noktaya yaklaşınca şekil kendiliğinden kapanır.
+///   3. Kot noktaları — kapattıktan sonra zemindeki iniş çıkışlar tek tek işaretlenir.
+/// Kenarlar yatay (plan) uzunlukla gösterilir; şerit metreyle doğrulanabilir.
 /// Arka planda kareler ve kamera pozları kaydedilir (sonradan ince ayar için).
 final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
+    enum Asama { case sifir, sinir, kot }
+
     struct Etiket: Identifiable {
-        let id: Int
+        let id: String
         let konum: CGPoint
         let metin: String
+        let kot: Bool
     }
 
+    struct Kenar: Identifiable {
+        let id: Int
+        let ad: String
+        let yatay: Double
+    }
+
+    @Published private(set) var asama: Asama = .sifir
+    @Published private(set) var sifir: SIMD3<Float>?
     @Published private(set) var noktalar: [SIMD3<Float>] = []
+    @Published private(set) var kotNoktalari: [SIMD3<Float>] = []
     @Published private(set) var kapali = false
+    @Published var zeminKilidi = true
+    @Published var seritOlculeri: [Int: Double] = [:] // kenar sırası → şerit metre (m)
+
     @Published private(set) var nisanVar = false
+    @Published private(set) var engelVar = false
+    @Published private(set) var kapanacak = false
     @Published private(set) var canliMesafe: Double?
+    @Published private(set) var canliKot: Double?
     @Published private(set) var etiketler: [Etiket] = []
     @Published private(set) var kareSayisi = 0
     @Published private(set) var takipMesaji: String?
 
     let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
     private let kok = AnchorEntity(world: .zero)
+    private let cizimler = Entity()
     private let nisanKure = ARAraclari.kure(.white, yaricap: 0.006)
     private let canliCizgi = ARAraclari.cizgi(.zero, .zero, renk: .white)
-    private var kalicilar: [Entity] = []
     private var nisan: SIMD3<Float>?
     private var guncelleme: Cancellable?
     private var sonEtiket: TimeInterval = 0
@@ -34,6 +56,8 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     private var klasor: URL?
 
     private let vurgu = UIColor(red: 0.24, green: 0.81, blue: 0.49, alpha: 1)
+    private let sifirRengi = UIColor.systemYellow
+    private let kotRengi = UIColor.systemCyan
 
     func baslat() {
         let k = Depo.yeniKlasor()
@@ -42,6 +66,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         arView.session.delegate = self
         ARAraclari.oturumuBaslat(arView)
         arView.scene.addAnchor(kok)
+        kok.addChild(cizimler)
         kok.addChild(nisanKure)
         kok.addChild(canliCizgi)
         guncelleme = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in self?.kareGuncelle() }
@@ -53,47 +78,102 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         kaydedici?.bitir()
     }
 
+    // MARK: - Hesaplanan değerler
+
+    /// ±0.00 yüksekliği: sıfır noktası, yoksa ilk sınır noktası.
+    var sifirY: Double? { (sifir ?? noktalar.first).map { Double($0.y) } }
+    /// Kilitli zemin yüksekliği: ilk sınır noktası.
+    private var zeminY: Float? { noktalar.first?.y }
+
+    var noktalarCift: [Nokta] { noktalar.map(nokta) }
+    var yatayCevre: Double { Olcum.yatayCevre(noktalarCift, kapali: kapali) }
+    var yatayAlan: Double? { kapali ? Olcum.yatayAlan(noktalarCift) : nil }
+    var yuzeyAlan: Double? { kapali ? Olcum.alan(noktalarCift) : nil }
+
+    /// Kot aralığı (en düşük, en yüksek) — sınır ve kot noktalarının hepsi.
+    var kotAraligi: (Double, Double)? {
+        guard let s = sifirY else { return nil }
+        let k = (noktalar + kotNoktalari).map { Zemin.kot(nokta($0), sifirY: s) }
+        guard let a = k.min(), let b = k.max() else { return nil }
+        return (a, b)
+    }
+
+    var kenarlar: [Kenar] {
+        let p = noktalarCift
+        guard p.count >= 2 else { return [] }
+        var k: [Kenar] = []
+        for i in 1..<p.count { k.append(Kenar(id: i - 1, ad: "P\(i)–P\(i + 1)", yatay: Olcum.yatayMesafe(p[i - 1], p[i]))) }
+        if kapali { k.append(Kenar(id: p.count - 1, ad: "P\(p.count)–P1", yatay: Olcum.yatayMesafe(p[p.count - 1], p[0]))) }
+        return k
+    }
+
+    func dogrulama(_ k: Kenar) -> Dogrulama? {
+        seritOlculeri[k.id].map { Dogrulama(olculen: k.yatay, serit: $0) }
+    }
+
+    /// Ana düğmenin yazısı.
+    var anaEylemMetni: String {
+        switch asama {
+        case .sifir: return String(localized: "Sıfır noktası (±0.00)")
+        case .sinir: return kapanacak ? String(localized: "Şekli kapat") : String(localized: "Nokta ekle")
+        case .kot: return String(localized: "Kot noktası ekle")
+        }
+    }
+
+    var yonerge: String {
+        switch asama {
+        case .sifir: return String(localized: "Sıfır noktasını işaretle: kapı eşiği ya da sabit bir nokta (rögar kapağı, bahçe kapısı). Yoksa \"Atla\".")
+        case .sinir:
+            if noktalar.isEmpty { return String(localized: "Sınırın ilk köşesini işaretle (zemine).") }
+            return kapanacak ? String(localized: "İlk noktaya geldin: bas, şekil kapansın.") : String(localized: "Sonraki köşeye git. Kapatmak için ilk noktaya dön.")
+        case .kot: return String(localized: "Zeminin inip çıktığı yerleri işaretle (çukur, tümsek, basamak, rögar).")
+        }
+    }
+
     // MARK: - Kullanıcı eylemleri
 
-    func noktaEkle() {
-        guard let p = nisan, !kapali else { return }
-        noktalar.append(p)
-        let kure = ARAraclari.kure(vurgu)
-        kure.position = p
-        kok.addChild(kure)
-        kalicilar.append(kure)
-        if noktalar.count >= 2 {
-            let c = ARAraclari.cizgi(noktalar[noktalar.count - 2], p, renk: vurgu)
-            kok.addChild(c)
-            kalicilar.append(c)
+    func anaEylem() {
+        guard let p = nisan else { return }
+        switch asama {
+        case .sifir:
+            sifir = p
+            asama = .sinir
+        case .sinir:
+            if kapanacak { kapat(); return }
+            noktalar.append(p)
+        case .kot:
+            kotNoktalari.append(p)
         }
+        yenidenCiz()
+    }
+
+    func sifiriAtla() {
+        guard asama == .sifir else { return }
+        sifir = nil
+        asama = .sinir
+        yenidenCiz()
     }
 
     func kapat() {
         guard noktalar.count >= 3, !kapali else { return }
-        let c = ARAraclari.cizgi(noktalar[noktalar.count - 1], noktalar[0], renk: vurgu)
-        kok.addChild(c)
-        kalicilar.append(c)
         kapali = true
+        asama = .kot
+        yenidenCiz()
     }
 
     func geriAl() {
-        if kapali {
-            kapali = false
-            kalicilar.popLast()?.removeFromParent()
-            return
+        switch asama {
+        case .kot:
+            if !kotNoktalari.isEmpty { kotNoktalari.removeLast() } else { kapali = false; asama = .sinir; seritOlculeri[noktalar.count - 1] = nil }
+        case .sinir:
+            if !noktalar.isEmpty {
+                noktalar.removeLast()
+                seritOlculeri[noktalar.count] = nil
+            } else { sifir = nil; asama = .sifir }
+        case .sifir:
+            break
         }
-        guard !noktalar.isEmpty else { return }
-        noktalar.removeLast()
-        kalicilar.popLast()?.removeFromParent() // nokta
-        if !noktalar.isEmpty { kalicilar.popLast()?.removeFromParent() } // ona giden çizgi
-    }
-
-    func temizle() {
-        kalicilar.forEach { $0.removeFromParent() }
-        kalicilar.removeAll()
-        noktalar.removeAll()
-        kapali = false
+        yenidenCiz()
     }
 
     /// Ölçümü kaydeder; kayıt klasörünü döndürür.
@@ -101,41 +181,69 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     func kaydet(ad: String) throws -> URL? {
         guard let klasor else { return nil }
         kaydedici?.bitir()
-        let p = noktalar.map(nokta)
+        let p = noktalarCift
+        let s = sifirY ?? 0
+        func kayitli(_ ad: String, _ v: SIMD3<Float>) -> OlcumKaydi.KayitliNokta {
+            let n = nokta(v)
+            return .init(ad: ad, x: n.x, y: n.y, z: n.z, kot: Zemin.kot(n, sifirY: s))
+        }
         let kayit = OlcumKaydi(
             ad: ad,
             tarih: Date(),
-            noktalar: p.enumerated().map { OlcumKaydi.KayitliNokta(ad: "P\($0.offset + 1)", x: $0.element.x, y: $0.element.y, z: $0.element.z) },
+            noktalar: noktalar.enumerated().map { kayitli("P\($0.offset + 1)", $0.element) },
             kapali: kapali,
             cevreM: Olcum.cevre(p, kapali: kapali),
-            alanM2: kapali ? Olcum.alan(p) : nil,
-            yatayAlanM2: kapali ? Olcum.yatayAlan(p) : nil,
+            alanM2: yuzeyAlan,
+            yatayAlanM2: yatayAlan,
             kareSayisi: kaydedici?.sayi ?? 0,
-            cihaz: UIDevice.current.model + " " + UIDevice.current.systemVersion
+            cihaz: UIDevice.current.model + " " + UIDevice.current.systemVersion,
+            yatayCevreM: yatayCevre,
+            sifir: sifir.map { kayitli("±0.00", $0) },
+            zeminKilidi: zeminKilidi,
+            kotNoktalari: kotNoktalari.enumerated().map { kayitli("K\($0.offset + 1)", $0.element) },
+            kenarlar: kenarlar.map { k in
+                let d = dogrulama(k)
+                return .init(ad: k.ad, yatayM: k.yatay, seritM: seritOlculeri[k.id], durum: d.map(OlcumKaydi.durumMetni))
+            }
         )
         try Depo.kaydet(kayit, klasor: klasor)
         return klasor
     }
 
-    // MARK: - Hesaplanan değerler
+    // MARK: - Çizim
 
-    var noktalarCift: [Nokta] { noktalar.map(nokta) }
-    var cevre: Double { Olcum.cevre(noktalarCift, kapali: kapali) }
-    var alan: Double? { kapali ? Olcum.alan(noktalarCift) : nil }
-    var yatayAlan: Double? { kapali ? Olcum.yatayAlan(noktalarCift) : nil }
-    var kotFarki: Double { Olcum.kotFarki(noktalarCift) }
+    private func yenidenCiz() {
+        cizimler.children.removeAll()
+        if let s = sifir {
+            let k = ARAraclari.kure(sifirRengi, yaricap: 0.015)
+            k.position = s
+            cizimler.addChild(k)
+        }
+        for p in noktalar {
+            let k = ARAraclari.kure(vurgu)
+            k.position = p
+            cizimler.addChild(k)
+        }
+        for (a, b) in zip(noktalar, noktalar.dropFirst()) { cizimler.addChild(ARAraclari.cizgi(a, b, renk: vurgu)) }
+        if kapali, let ilk = noktalar.first, let son = noktalar.last { cizimler.addChild(ARAraclari.cizgi(son, ilk, renk: vurgu)) }
+        for p in kotNoktalari {
+            let k = ARAraclari.kure(kotRengi, yaricap: 0.01)
+            k.position = p
+            cizimler.addChild(k)
+        }
+    }
 
     // MARK: - Her karede
 
     private func kareGuncelle() {
-        nisan = ARAraclari.ortadanIsin(arView)
+        nisanBul()
         if let n = nisan {
             nisanKure.isEnabled = true
             nisanKure.position = n
         } else {
             nisanKure.isEnabled = false
         }
-        if let son = noktalar.last, let n = nisan, !kapali {
+        if asama == .sinir, let son = noktalar.last, let n = nisan {
             canliCizgi.isEnabled = true
             ARAraclari.cizgiyiGuncelle(canliCizgi, son, n)
         } else {
@@ -147,7 +255,12 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         guard simdi - sonEtiket > 0.066 else { return }
         sonEtiket = simdi
         nisanVar = nisan != nil
-        canliMesafe = (noktalar.last != nil && nisan != nil && !kapali) ? Olcum.mesafe(nokta(noktalar.last!), nokta(nisan!)) : nil
+        canliMesafe = (asama == .sinir && noktalar.last != nil && nisan != nil) ? Olcum.yatayMesafe(nokta(noktalar.last!), nokta(nisan!)) : nil
+        if let n = nisan, let s = sifirY ?? (asama == .sifir ? nil : Double(n.y)) {
+            canliKot = Zemin.kot(nokta(n), sifirY: s)
+        } else {
+            canliKot = nil
+        }
         kareSayisi = kaydedici?.sayi ?? 0
 
         var yeni: [Etiket] = []
@@ -155,10 +268,51 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         if kapali, let ilk = noktalar.first, let son = noktalar.last { parcalar.append((son, ilk)) }
         for (i, (a, b)) in parcalar.enumerated() {
             if let ekran = arView.project((a + b) / 2) {
-                yeni.append(Etiket(id: i, konum: ekran, metin: Bicim.metre(Olcum.mesafe(nokta(a), nokta(b)))))
+                yeni.append(Etiket(id: "k\(i)", konum: ekran, metin: Bicim.metre(Olcum.yatayMesafe(nokta(a), nokta(b))), kot: false))
+            }
+        }
+        if let s = sifirY {
+            if let z = sifir, let ekran = arView.project(z) {
+                yeni.append(Etiket(id: "s", konum: CGPoint(x: ekran.x, y: ekran.y - 22), metin: "±0.00", kot: true))
+            }
+            for (i, p) in kotNoktalari.enumerated() {
+                if let ekran = arView.project(p) {
+                    yeni.append(Etiket(id: "q\(i)", konum: CGPoint(x: ekran.x, y: ekran.y - 22), metin: Zemin.kotMetni(Zemin.kot(nokta(p), sifirY: s)), kot: true))
+                }
             }
         }
         etiketler = yeni
+    }
+
+    /// Nişangâhın düştüğü nokta, aşamaya ve zemin kilidine göre.
+    private func nisanBul() {
+        var yeniEngel = false
+        var yeniKapanacak = false
+        switch asama {
+        case .sifir:
+            nisan = ARAraclari.ortadanIsin(arView) // eşik basamak olabilir: her yüzey
+        case .sinir:
+            if zeminKilidi, let zy = zeminY, let isin = ARAraclari.kameraIsini(arView) {
+                // Kilitli zemin: ışın ilk noktanın yüksekliğindeki yatay düzleme indirilir.
+                nisan = Zemin.zemineIndir(baslangic: nokta(isin.baslangic), yon: nokta(isin.yon), zeminY: Double(zy))
+                    .map { SIMD3<Float>(Float($0.x), Float($0.y), Float($0.z)) }
+                if let ham = ARAraclari.ortadanIsin(arView), let n = nisan,
+                   simd_distance(isin.baslangic, ham) < simd_distance(isin.baslangic, n),
+                   Double(ham.y - zy) > Zemin.engelEsigi {
+                    yeniEngel = true // nişangâh zemine değil önündeki bir şeye (duvar, mobilya) bakıyor
+                }
+            } else {
+                nisan = ARAraclari.ortadanIsin(arView, hizalama: .horizontal) // duvarlar yok sayılır
+            }
+            if let n = nisan, Zemin.kapanmayaYakin(nokta(n), noktalar: noktalarCift) {
+                yeniKapanacak = true
+                nisan = noktalar.first // mıknatıs: ilk noktaya yapışır
+            }
+        case .kot:
+            nisan = ARAraclari.ortadanIsin(arView, hizalama: .horizontal)
+        }
+        if engelVar != yeniEngel { DispatchQueue.main.async { self.engelVar = yeniEngel } }
+        if kapanacak != yeniKapanacak { DispatchQueue.main.async { self.kapanacak = yeniKapanacak } }
     }
 
     // MARK: - ARSessionDelegate

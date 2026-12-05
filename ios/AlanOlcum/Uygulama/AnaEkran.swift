@@ -22,7 +22,7 @@ struct AnaEkran: View {
                         .font(.headline)
                 }
             } footer: {
-                Text("Ölçüm: nişangâhı noktaya getir, \"Nokta ekle\"ye bas. Ölçüler anında görünür; arka planda kayıt alınır.")
+                Text("Ölçüm: önce sıfır noktası (±0.00), sonra sınır köşeleri, en son kot noktaları. \"Ölçümü gönder\" sadece ölçüleri yollar (küçük); \"Tam kayıt\" kamera karelerini de içerir.")
             }
 
             Section("Kayıtlı ölçümler") {
@@ -34,12 +34,21 @@ struct AnaEkran: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(t.ad).font(.headline)
                         Text(t.ozet).font(.subheadline).foregroundStyle(.secondary)
-                        Button {
-                            paylas(t)
-                        } label: {
-                            Label("Gönder", systemImage: "square.and.arrow.up")
+                        HStack(spacing: 16) {
+                            Button {
+                                paylas(t, tam: false)
+                            } label: {
+                                Label("Ölçümü gönder", systemImage: "square.and.arrow.up")
+                            }
+                            Button {
+                                paylas(t, tam: true)
+                            } label: {
+                                Label("Tam kayıt (büyük)", systemImage: "photo.stack")
+                            }
+                            .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.borderless)
+                        .font(.subheadline)
                         .padding(.top, 2)
                     }
                 }
@@ -61,9 +70,9 @@ struct AnaEkran: View {
         }
     }
 
-    private func paylas(_ t: TaramaOzeti) {
+    private func paylas(_ t: TaramaOzeti, tam: Bool) {
         do {
-            paylasilan = PaylasimDosyasi(url: try Depo.zip(t.klasor))
+            paylasilan = PaylasimDosyasi(url: tam ? try Depo.zip(t.klasor) : try Depo.olcumDosyasi(t.klasor))
         } catch {
             hata = error.localizedDescription
         }

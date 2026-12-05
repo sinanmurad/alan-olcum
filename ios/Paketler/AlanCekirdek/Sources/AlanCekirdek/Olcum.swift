@@ -58,10 +58,72 @@ public enum Olcum {
         return abs(t) / 2
     }
 
+    /// Ardışık noktaların toplam yatay uzunluğu (plan çevresi; metrajda kullanılan).
+    public static func yatayCevre(_ p: [Nokta], kapali: Bool) -> Double {
+        guard p.count >= 2 else { return 0 }
+        var t = 0.0
+        for i in 1..<p.count { t += yatayMesafe(p[i - 1], p[i]) }
+        if kapali && p.count >= 3 { t += yatayMesafe(p[p.count - 1], p[0]) }
+        return t
+    }
+
     /// En yüksek ve en alçak nokta arası fark (metre).
     public static func kotFarki(_ p: [Nokta]) -> Double {
         guard let en = p.map(\.y).max(), let az = p.map(\.y).min() else { return 0 }
         return en - az
+    }
+}
+
+/// Kot ve zemin kuralları. Kot = noktanın sıfır noktasına (±0.00, ör. kapı eşiği) göre yüksekliği.
+public enum Zemin {
+    /// Kilitli zeminde, nişangâh gerçek yüzeyden bu kadar yukarıda kalırsa "önünde engel var" uyarısı verilir.
+    public static let engelEsigi = 0.10
+    /// İlk noktaya bu yatay mesafeden yakınsa şekil o noktada kapanır.
+    public static let kapanmaEsigi = 0.15
+    /// Işının zemine bu mesafeden uzakta değmesi kabul edilmez (yanlış ölçüm riski).
+    public static let enUzakIsin = 30.0
+
+    public static func kot(_ p: Nokta, sifirY: Double) -> Double { p.y - sifirY }
+
+    /// Kamera ışınının y = zeminY yatay düzlemini kestiği nokta. Işın düzleme paralelse,
+    /// geriye bakıyorsa ya da çok uzaktaysa nil.
+    public static func zemineIndir(baslangic o: Nokta, yon d: Nokta, zeminY: Double) -> Nokta? {
+        guard abs(d.y) > 1e-6 else { return nil }
+        let t = (zeminY - o.y) / d.y
+        guard t > 0 else { return nil }
+        let p = o + d * t
+        guard uzunluk(p - o) <= enUzakIsin else { return nil }
+        return p
+    }
+
+    /// Nişangâh ilk noktaya kapanma eşiğinden yakın mı (en az 3 nokta varken)?
+    public static func kapanmayaYakin(_ nisan: Nokta, noktalar: [Nokta]) -> Bool {
+        guard noktalar.count >= 3, let ilk = noktalar.first else { return false }
+        return Olcum.yatayMesafe(nisan, ilk) <= kapanmaEsigi
+    }
+
+    /// Biçim: +0.35 / −0.20 / ±0.00
+    public static func kotMetni(_ k: Double) -> String {
+        let r = (k * 100).rounded() / 100
+        if r == 0 { return "±0.00" }
+        return (r > 0 ? "+" : "−") + String(format: "%.2f", abs(r))
+    }
+}
+
+/// Şerit metreyle doğrulama: uygulamanın ölçtüğü kenar ile şerit ölçüsü karşılaştırılır.
+public enum Dogrulama: Equatable {
+    case dogrulandi(fark: Double)   // ≤ 3 cm
+    case sinirda(fark: Double)      // 3–5 cm
+    case asildi(fark: Double)       // > 5 cm: kenar tekrar ölçülmeli
+
+    public static let iyiSinir = 0.03
+    public static let enCokSinir = 0.05
+
+    public init(olculen: Double, serit: Double) {
+        let f = olculen - serit
+        if abs(f) <= Dogrulama.iyiSinir { self = .dogrulandi(fark: f) }
+        else if abs(f) <= Dogrulama.enCokSinir { self = .sinirda(fark: f) }
+        else { self = .asildi(fark: f) }
     }
 }
 

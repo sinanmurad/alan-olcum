@@ -7,6 +7,7 @@ struct OlcumEkrani: View {
     @State private var adSoruluyor = false
     @State private var ad = ""
     @State private var hata: String?
+    @State private var dogrulamaAcik = false
 
     var body: some View {
         ZStack {
@@ -16,24 +17,18 @@ struct OlcumEkrani: View {
                 Text(e.metin)
                     .font(.system(.callout, design: .rounded).weight(.semibold))
                     .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.black.opacity(0.6), in: Capsule())
-                    .foregroundStyle(.white)
+                    .background(e.kot ? Color.cyan.opacity(0.85) : Color.black.opacity(0.6), in: Capsule())
+                    .foregroundStyle(e.kot ? .black : .white)
                     .position(e.konum)
                     .allowsHitTesting(false)
             }
 
             Nisangah(bulundu: m.nisanVar)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 ustPanel
                 Spacer()
-                if let mesaj = m.takipMesaji ?? (m.nisanVar ? nil : String(localized: "Yüzey aranıyor: telefonu yavaşça gezdir")) {
-                    Text(mesaj)
-                        .font(.footnote.weight(.semibold))
-                        .padding(8)
-                        .background(.yellow.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
-                        .foregroundStyle(.black)
-                }
+                uyarilar
                 altPanel
             }
             .padding()
@@ -42,6 +37,7 @@ struct OlcumEkrani: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { m.baslat() }
         .onDisappear { m.durdur() }
+        .sheet(isPresented: $dogrulamaAcik) { DogrulamaSayfasi(m: m) }
         .alert("Ölçümü kaydet", isPresented: $adSoruluyor) {
             TextField("Ad (ör. Ahmet Bey bahçe)", text: $ad)
             Button("Kaydet") { kaydetVeCik() }
@@ -66,12 +62,17 @@ struct OlcumEkrani: View {
                 if let c = m.canliMesafe {
                     Text(Bicim.metre(c)).font(.title2.weight(.bold).monospacedDigit())
                 }
-                Text("\(m.noktalar.count) nokta · çevre \(Bicim.metre(m.cevre))")
-                if let a = m.yatayAlan, let y = m.alan {
-                    Text("Alan \(Bicim.metrekare(a)) (yüzey \(Bicim.metrekare(y)))")
+                if let k = m.canliKot, m.asama != .sifir {
+                    Text("Nişangâh kotu \(Zemin.kotMetni(k))").foregroundStyle(.cyan)
                 }
-                if m.noktalar.count >= 2 {
-                    Text("Kot farkı \(Bicim.metre(m.kotFarki))")
+                if !m.noktalar.isEmpty {
+                    Text("\(m.noktalar.count) köşe · çevre \(Bicim.metre(m.yatayCevre))")
+                }
+                if let a = m.yatayAlan {
+                    Text("Alan \(Bicim.metrekare(a))")
+                }
+                if let (az, en) = m.kotAraligi, en - az > 0.005 {
+                    Text("Kot \(Zemin.kotMetni(az)) … \(Zemin.kotMetni(en))")
                 }
                 Text("Kayıt: \(m.kareSayisi) kare").foregroundStyle(.secondary)
             }
@@ -81,20 +82,56 @@ struct OlcumEkrani: View {
         }
     }
 
+    @ViewBuilder private var uyarilar: some View {
+        if let mesaj = m.takipMesaji ?? (m.nisanVar ? nil : String(localized: "Yüzey aranıyor: telefonu yavaşça gezdir")) {
+            bant(mesaj, renk: .yellow)
+        } else if m.engelVar {
+            bant(String(localized: "Nişangâhın önünde engel var (duvar/mobilya). Nokta zemine indirildi; köşeyi görebildiğin yerden işaretle."), renk: .orange)
+        }
+        Text(m.yonerge)
+            .font(.footnote)
+            .multilineTextAlignment(.center)
+            .padding(8)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+        if m.asama == .sinir && !m.noktalar.isEmpty && !m.kapali {
+            Toggle(isOn: $m.zeminKilidi) {
+                Text(m.zeminKilidi ? "Zemin kilidi açık (düz alan)" : "Zemin kilidi kapalı (eğimli arazi)").font(.footnote)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func bant(_ metin: String, renk: Color) -> some View {
+        Text(metin)
+            .font(.footnote.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .padding(8)
+            .background(renk.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(.black)
+    }
+
     private var altPanel: some View {
         HStack(spacing: 10) {
             Button { m.geriAl() } label: { Image(systemName: "arrow.uturn.backward") }
                 .buttonStyle(YuvarlakDugme())
-                .disabled(m.noktalar.isEmpty)
-            Button { m.kapat() } label: { Text("Kapat") }
-                .buttonStyle(YuvarlakDugme())
-                .disabled(m.noktalar.count < 3 || m.kapali)
-            Button { m.noktaEkle() } label: {
-                Label("Nokta ekle", systemImage: "plus").font(.headline).frame(maxWidth: .infinity)
+                .disabled(m.asama == .sifir)
+            if m.asama == .sifir {
+                Button { m.sifiriAtla() } label: { Text("Atla") }
+                    .buttonStyle(YuvarlakDugme())
+            }
+            if m.asama == .kot {
+                Button { dogrulamaAcik = true } label: { Image(systemName: "ruler") }
+                    .buttonStyle(YuvarlakDugme())
+            }
+            Button { m.anaEylem() } label: {
+                Text(m.anaEylemMetni).font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(m.kapanacak ? .orange : (m.asama == .sifir ? .yellow : (m.asama == .kot ? .cyan : .green)))
             .controlSize(.large)
-            .disabled(!m.nisanVar || m.kapali)
+            .disabled(!m.nisanVar)
             Button { adSoruluyor = true } label: { Image(systemName: "checkmark") }
                 .buttonStyle(YuvarlakDugme())
                 .disabled(m.noktalar.count < 2)
@@ -112,6 +149,68 @@ struct OlcumEkrani: View {
             hata = error.localizedDescription
         }
     }
+}
+
+/// Şerit metreyle doğrulama: her kenarın şerit ölçüsü girilir, sistem farkı ve durumu gösterir.
+struct DogrulamaSayfasi: View {
+    @ObservedObject var m: OlcumModeli
+    @Environment(\.dismiss) private var kapat
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(m.kenarlar) { k in
+                        KenarSatiri(kenar: k, m: m)
+                    }
+                } footer: {
+                    Text("Şeritle ölçtüğün kenarların değerini metre olarak yaz (ör. 4,70). ≤3 cm: doğrulandı · 3–5 cm: sınırda · >5 cm: hata payı aşıldı, kenarı tekrar ölç.")
+                }
+            }
+            .navigationTitle("Şeritle doğrula")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Tamam") { kapat() } } }
+        }
+    }
+}
+
+private struct KenarSatiri: View {
+    let kenar: OlcumModeli.Kenar
+    @ObservedObject var m: OlcumModeli
+    @State private var metin = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(kenar.ad).font(.headline)
+                Spacer()
+                Text("Uygulama \(Bicim.metre(kenar.yatay))").monospacedDigit()
+            }
+            HStack {
+                TextField("Şerit (m)", text: $metin)
+                    .keyboardType(.decimalPad)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 120)
+                    .onChange(of: metin) { _, yeni in
+                        let s = Double(yeni.replacingOccurrences(of: ",", with: "."))
+                        m.seritOlculeri[kenar.id] = (s ?? 0) > 0 ? s : nil
+                    }
+                Spacer()
+                if let d = m.dogrulama(kenar) { durum(d) }
+            }
+        }
+        .onAppear { if let s = m.seritOlculeri[kenar.id] { metin = String(format: "%.2f", s) } }
+    }
+
+    @ViewBuilder private func durum(_ d: Dogrulama) -> some View {
+        switch d {
+        case .dogrulandi(let f): Label("Doğrulandı \(farkMetni(f))", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+        case .sinirda(let f): Label("Sınırda \(farkMetni(f))", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        case .asildi(let f): Label("Tekrar ölç \(farkMetni(f))", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+        }
+    }
+
+    private func farkMetni(_ f: Double) -> String { String(format: "%+.1f cm", f * 100) }
 }
 
 struct YuvarlakDugme: ButtonStyle {

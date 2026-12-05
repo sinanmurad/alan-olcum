@@ -45,4 +45,37 @@ final class OlcumTests: XCTestCase {
     func testYakinNoktalarYonVermez() {
         XCTAssertNil(Yerlesim(a: Nokta(0, 0, 0), b: Nokta(0.01, 1, 0)))
     }
+
+    func testZemineIndir() {
+        // 1.5 m yükseklikten 45° aşağı bakan ışın, y = 0 zeminini 1.5 m ileride keser.
+        let p = Zemin.zemineIndir(baslangic: Nokta(0, 1.5, 0), yon: birim(Nokta(0, -1, -1)), zeminY: 0)!
+        XCTAssertEqual(p.z, -1.5, accuracy: 1e-9)
+        XCTAssertEqual(p.y, 0, accuracy: 1e-9)
+        // Yukarı bakan ve yatay ışın zemine inmez.
+        XCTAssertNil(Zemin.zemineIndir(baslangic: Nokta(0, 1.5, 0), yon: Nokta(0, 1, 0), zeminY: 0))
+        XCTAssertNil(Zemin.zemineIndir(baslangic: Nokta(0, 1.5, 0), yon: Nokta(1, 0, 0), zeminY: 0))
+    }
+
+    func testYatayCevreYukseklikFarkiniSaymaz() {
+        // 4,70 × 2,15 oda; köşeler farklı yükseklikte olsa da plan çevresi 13,70.
+        let p = [Nokta(0, 0, 0), Nokta(4.70, 0.5, 0), Nokta(4.70, -1, 2.15), Nokta(0, 0.3, 2.15)]
+        XCTAssertEqual(Olcum.yatayCevre(p, kapali: true), 13.70, accuracy: 1e-9)
+        XCTAssertGreaterThan(Olcum.cevre(p, kapali: true), 13.70)
+    }
+
+    func testKapanmaVeKot() {
+        let p = [Nokta(0, 0, 0), Nokta(4, 0, 0), Nokta(4, 0, 3)]
+        XCTAssertTrue(Zemin.kapanmayaYakin(Nokta(0.1, 0, 0.05), noktalar: p))
+        XCTAssertFalse(Zemin.kapanmayaYakin(Nokta(0.3, 0, 0), noktalar: p))
+        XCTAssertFalse(Zemin.kapanmayaYakin(Nokta(0, 0, 0), noktalar: Array(p.prefix(2))))
+        XCTAssertEqual(Zemin.kotMetni(Zemin.kot(Nokta(0, -0.35, 0), sifirY: 0)), "−0.35")
+        XCTAssertEqual(Zemin.kotMetni(0.2), "+0.20")
+        XCTAssertEqual(Zemin.kotMetni(0.001), "±0.00")
+    }
+
+    func testDogrulama() {
+        XCTAssertEqual(Dogrulama(olculen: 2.13, serit: 2.15), .dogrulandi(fark: 2.13 - 2.15))
+        XCTAssertEqual(Dogrulama(olculen: 4.66, serit: 4.70), .sinirda(fark: 4.66 - 4.70))
+        XCTAssertEqual(Dogrulama(olculen: 4.46, serit: 4.70), .asildi(fark: 4.46 - 4.70))
+    }
 }

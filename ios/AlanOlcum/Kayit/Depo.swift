@@ -16,6 +16,22 @@ struct OlcumKaydi: Codable {
         let x: Double
         let y: Double
         let z: Double
+        var kot: Double? = nil // sıfır noktasına (±0.00) göre, metre
+    }
+
+    struct KayitliKenar: Codable {
+        let ad: String
+        let yatayM: Double
+        let seritM: Double?
+        let durum: String?
+    }
+
+    static func durumMetni(_ d: Dogrulama) -> String {
+        switch d {
+        case .dogrulandi: return "dogrulandi"
+        case .sinirda: return "sinirda"
+        case .asildi: return "asildi"
+        }
     }
 
     var ad: String
@@ -27,6 +43,11 @@ struct OlcumKaydi: Codable {
     var yatayAlanM2: Double?
     var kareSayisi: Int
     var cihaz: String
+    var yatayCevreM: Double? = nil
+    var sifir: KayitliNokta? = nil
+    var zeminKilidi: Bool? = nil
+    var kotNoktalari: [KayitliNokta]? = nil
+    var kenarlar: [KayitliKenar]? = nil
     var koordinat = "ARKit dünya: metre, Y yukarı"
 }
 
@@ -61,11 +82,19 @@ enum Depo {
         return klasorler.sorted { $0.lastPathComponent > $1.lastPathComponent }.compactMap { k in
             guard let veri = try? Data(contentsOf: k.appendingPathComponent("olcum.json")),
                   let o = try? d.decode(OlcumKaydi.self, from: veri) else { return nil }
-            var ozet = "\(o.noktalar.count) nokta · \(Bicim.metre(o.cevreM))"
+            var ozet = "\(o.noktalar.count) nokta · çevre \(Bicim.metre(o.yatayCevreM ?? o.cevreM))"
             if let a = o.yatayAlanM2 { ozet += " · \(Bicim.metrekare(a))" }
             ozet += " · \(o.kareSayisi) kare"
             return TaramaOzeti(klasor: k, ad: o.ad, ozet: ozet)
         }
+    }
+
+    /// Sadece ölçüm dosyası (birkaç KB): hızlı gönderim için.
+    static func olcumDosyasi(_ klasor: URL) throws -> URL {
+        let hedef = FileManager.default.temporaryDirectory.appendingPathComponent(klasor.lastPathComponent + "_olcum.json")
+        try? FileManager.default.removeItem(at: hedef)
+        try FileManager.default.copyItem(at: klasor.appendingPathComponent("olcum.json"), to: hedef)
+        return hedef
     }
 
     static func sil(_ klasor: URL) {
