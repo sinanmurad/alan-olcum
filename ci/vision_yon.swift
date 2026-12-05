@@ -33,37 +33,26 @@ let hedef = buyuk.cropping(to: CGRect(x: 50, y: 38, width: w, height: h))!
 let ceviri = VNTranslationalImageRegistrationRequest(targetedCGImage: hedef, options: [:])
 try VNImageRequestHandler(cgImage: ref, options: [:]).perform([ceviri])
 if let t = ceviri.results?.first as? VNImageTranslationAlignmentObservation { print("translational:", t.alignmentTransform) }
-let istek = VNHomographicImageRegistrationRequest(targetedCGImage: hedef, options: [:])
-try VNImageRequestHandler(cgImage: ref, options: [:]).perform([istek])
-guard let g = istek.results?.first as? VNImageHomographicAlignmentObservation else { print("Vision sonuç vermedi"); exit(2) }
-let H = g.warpTransform
-print("warpTransform:", H)
-
-func cevir(_ ters: Bool) -> Double {
-    let M = ters ? H.inverse : H
-    func uygula(_ p: CGPoint) -> CGPoint {
-        let v = M * SIMD3<Float>(Float(p.x), Float(p.y), 1)
-        return CGPoint(x: CGFloat(v.x / v.z), y: CGFloat(v.y / v.z))
-    }
-    let f = CIFilter.perspectiveTransform()
-    f.inputImage = CIImage(cgImage: hedef)
-    f.topLeft = uygula(CGPoint(x: 0, y: h)); f.topRight = uygula(CGPoint(x: w, y: h))
-    f.bottomLeft = uygula(CGPoint(x: 0, y: 0)); f.bottomRight = uygula(CGPoint(x: w, y: 0))
+guard let g = ceviri.results?.first as? VNImageTranslationAlignmentObservation else { print("Vision sonuç vermedi"); exit(2) }
+let t = g.alignmentTransform
+// Uygulamadaki gibi: hedefi alignmentTransform ile kaydır, referansla karşılaştır.
+func fark(_ goruntu: CIImage) -> Double {
     let ci = CIContext()
-    print("köşeler (\(ters ? "ters" : "düz")):", f.topLeft, f.topRight, f.bottomLeft, f.bottomRight)
-    guard let o = f.outputImage, let cikti = ci.createCGImage(o.cropped(to: CGRect(x: 0, y: 0, width: w, height: h)), from: CGRect(x: 0, y: 0, width: w, height: h))
-    else { return .infinity }
+    guard let c = ci.createCGImage(goruntu.composited(over: CIImage(cgImage: hedef)).cropped(to: CGRect(x: 0, y: 0, width: w, height: h)),
+                                   from: CGRect(x: 0, y: 0, width: w, height: h)) else { return .infinity }
     func piksel(_ g: CGImage) -> [UInt8] {
         var b = [UInt8](repeating: 0, count: w * h * 4)
-        let c = CGContext(data: &b, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+        let k = CGContext(data: &b, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        c.draw(g, in: CGRect(x: 0, y: 0, width: w, height: h)); return b
+        k.draw(g, in: CGRect(x: 0, y: 0, width: w, height: h)); return b
     }
-    let a = piksel(cikti), b = piksel(ref)
-    var t = 0.0
-    for y in 60..<(h - 60) { for x in 60..<(w - 60) { let i = (y * w + x) * 4; for c in 0..<3 { t += abs(Double(a[i + c]) - Double(b[i + c])) } } }
-    return t / Double((w - 120) * (h - 120))
+    let a = piksel(c), b = piksel(ref)
+    var s = 0.0
+    for y in 60..<(h - 60) { for x in 60..<(w - 60) { let i = (y * w + x) * 4; for k in 0..<3 { s += abs(Double(a[i + k]) - Double(b[i + k])) } } }
+    return s / Double((w - 120) * (h - 120) * 3)
 }
-let dogru = cevir(false), ters = cevir(true)
-print(String(format: "ortalama fark: uygulamadaki yön %.1f, ters yön %.1f", dogru, ters))
-if dogru < ters { print("YON: dogru") } else { print("YON: TERS — KonseptHizalama warpTransform.inverse kullanmalı"); exit(1) }
+let once = fark(CIImage(cgImage: hedef))
+let sonra = fark(CIImage(cgImage: hedef).transformed(by: t))
+let ters = fark(CIImage(cgImage: hedef).transformed(by: t.inverted()))
+print(String(format: "ortalama fark: hizalamasız %.1f, uygulamadaki yön %.1f, ters yön %.1f", once, sonra, ters))
+if sonra < 2 && sonra < ters { print("YON: dogru") } else { print("YON: YANLIS"); exit(1) }
