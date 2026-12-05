@@ -16,6 +16,11 @@ jobs:
         run: swift ci/vision_yon.swift
       - name: Kütüphane modelleri Apple yükleyicileriyle açılıyor mu
         run: swift ci/kutuphane_kontrol.swift ios/AlanOlcum/Kaynaklar/Kutuphane ios/AlanOlcum/Konsept/Kutuphane.swift
+      - name: Müşteriye gönderilen USDZ dokulu zemin ve objeyle yazılıyor mu
+        run: |
+          mkdir -p /tmp/uk && cp ci/usdz_kontrol.swift /tmp/uk/main.swift
+          swiftc /tmp/uk/main.swift ios/AlanOlcum/Konsept/USDZDisa.swift -o /tmp/uk/k
+          /tmp/uk/k ios/AlanOlcum/Kaynaklar/Kutuphane/ph_bank.usdz
       - name: Xcode projesini üret
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Derle (imzasız, gerçek cihaz hedefi)
@@ -31,3 +36,4 @@ jobs:
           n=$(ls "$APP"/*.usdz | wc -l | tr -d ' ')
           echo "usdz sayısı: $n"; ls "$APP"/*.usdz
           test "$n" -ge 12
+          ls "$APP"/*.wav

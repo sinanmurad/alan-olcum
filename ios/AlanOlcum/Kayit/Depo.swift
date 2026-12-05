@@ -173,6 +173,32 @@ enum Depo {
         return hedef
     }
 
+    /// Yedekten geri yükleme: seçilen klasör tek bir ölçüm (olcum.json içerir) ya da ölçümlerin klasörü
+    /// (ör. yedek ZIP'i Dosyalar'da açılınca çıkan "Taramalar"). Aynı adlı ölçüm varsa atlanır (üzerine yazılmaz).
+    /// Dönüş: (eklenen, atlanan).
+    static func geriYukle(_ kaynak: URL) -> (Int, Int) {
+        let fm = FileManager.default
+        let erisim = kaynak.startAccessingSecurityScopedResource()
+        defer { if erisim { kaynak.stopAccessingSecurityScopedResource() } }
+        func olcumMu(_ u: URL) -> Bool { fm.fileExists(atPath: u.appendingPathComponent("olcum.json").path) }
+        var adaylar: [URL] = []
+        if olcumMu(kaynak) {
+            adaylar = [kaynak]
+        } else {
+            let alt = (try? fm.contentsOfDirectory(at: kaynak, includingPropertiesForKeys: nil)) ?? []
+            adaylar = alt.filter(olcumMu)
+            // Bir kat daha içeride olabilir (Taramalar/<tarih>/)
+            if adaylar.isEmpty { adaylar = alt.flatMap { ((try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []).filter(olcumMu) } }
+        }
+        var eklenen = 0, atlanan = 0
+        for a in adaylar {
+            let hedef = kok.appendingPathComponent(a.lastPathComponent, isDirectory: true)
+            if fm.fileExists(atPath: hedef.path) { atlanan += 1; continue }
+            do { try fm.copyItem(at: a, to: hedef); eklenen += 1 } catch { atlanan += 1 }
+        }
+        return (eklenen, atlanan)
+    }
+
     static func sil(_ klasor: URL) {
         try? FileManager.default.removeItem(at: klasor)
     }

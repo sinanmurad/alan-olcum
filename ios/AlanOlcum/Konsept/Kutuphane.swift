@@ -33,6 +33,7 @@ enum Kutuphane {
     static let ogeler: [KutuphaneOgesi] = [
         .init(id: "ph_agac", ad: String(localized: "Ağaç (geniş taçlı)"), grup: agac, varsayilanBoy: 5.0, enAz: 2.5, enCok: 10, ortam: .bahce),
         .init(id: "ph_kucuk_agac", ad: String(localized: "Ağaç (ince, genç)"), grup: agac, varsayilanBoy: 4.5, enAz: 2, enCok: 8, ortam: .bahce),
+        .init(id: "ph_goknar", ad: String(localized: "Göknar fidanı (iğne yapraklı)"), grup: agac, varsayilanBoy: 1.3, enAz: 0.6, enCok: 3, ortam: .bahce),
         .init(id: "zeytin", ad: String(localized: "Zeytin ağacı (şematik)"), grup: agac, varsayilanBoy: 3.0, enAz: 1.5, enCok: 7, ortam: .bahce),
         .init(id: "palmiye", ad: String(localized: "Palmiye (şematik)"), grup: agac, varsayilanBoy: 4.5, enAz: 2, enCok: 12, ortam: .bahce),
         .init(id: "mazi", ad: String(localized: "Mazı / servi (şematik)"), grup: agac, varsayilanBoy: 2.5, enAz: 1, enCok: 8, ortam: .bahce),
@@ -49,6 +50,7 @@ enum Kutuphane {
         .init(id: "ph_saksi_kutu_3", ad: String(localized: "Yüksek ahşap tarh"), grup: saksi, varsayilanBoy: 0.86, enAz: 0.5, enCok: 1.2, ortam: .ikisi),
         .init(id: "ph_kaya", ad: String(localized: "Kaya"), grup: peyzaj, varsayilanBoy: 1.0, enAz: 0.3, enCok: 2, ortam: .bahce),
         .init(id: "ph_kutuk", ad: String(localized: "Kütük"), grup: peyzaj, varsayilanBoy: 0.57, enAz: 0.3, enCok: 1, ortam: .bahce),
+        .init(id: "cesme", ad: String(localized: "Taş çanaklı çeşme (akan su, dokunulabilir)"), grup: peyzaj, varsayilanBoy: 1.05, enAz: 0.7, enCok: 1.6, ortam: .ikisi),
         .init(id: "ph_bank", ad: String(localized: "Ahşap bank"), grup: mobilya, varsayilanBoy: 0.89, enAz: 0.75, enCok: 1, ortam: .ikisi),
         .init(id: "ph_masa_takimi", ad: String(localized: "Bistro masa takımı"), grup: mobilya, varsayilanBoy: 0.86, enAz: 0.75, enCok: 1, ortam: .ikisi),
         .init(id: "sezlong", ad: String(localized: "Şezlong (şematik)"), grup: mobilya, varsayilanBoy: 0.8, enAz: 0.6, enCok: 1, ortam: .bahce),

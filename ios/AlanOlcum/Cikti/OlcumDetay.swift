@@ -29,6 +29,7 @@ struct OlcumDetay: View {
     @State private var hedefMetin = ""
     @State private var paylasilan: PaylasimDosyasi?
     @State private var hata: String?
+    @State private var usdzHazirlaniyor = false
 
     var body: some View {
         List {
@@ -102,9 +103,22 @@ struct OlcumDetay: View {
                     Text("Köşeye ulaşamayıp noktaları içeriden koyduysan, noktanın iki duvara olan dik uzaklığını yaz (geri durduğun mesafe değil). Her kenar bu payın iki katı kadar uzar.")
                 }
                 if k.projeTuru == .bahce { hafriyatBolumu(p) }
-                Section("Dışa aktar") {
+                Section {
                     Button { pdfPaylas(k) } label: { Label("Kotlu plan (PDF)", systemImage: "doc.richtext") }
                     Button { dxfPaylas(k) } label: { Label("Kotlu plan (DXF, AutoCAD)", systemImage: "square.and.pencil") }
+                    if k.kapali, !(k.konseptler ?? []).isEmpty || !(k.objeler ?? []).isEmpty {
+                        Menu {
+                            Button("Gönder") { usdzPaylas(k, cevir: false) }
+                            Button("Zemin dokusu ters göründüyse: çevrilmiş gönder") { usdzPaylas(k, cevir: true) }
+                        } label: {
+                            Label(usdzHazirlaniyor ? "Hazırlanıyor…" : "Müşteriye 3B tasarım (uygulamasız, USDZ)", systemImage: "cube.transparent")
+                        }
+                        .disabled(usdzHazirlaniyor)
+                    }
+                } header: {
+                    Text("Dışa aktar")
+                } footer: {
+                    Text("3B tasarım tek dosyadır: WhatsApp ya da AirDrop ile gönder. Müşteri iPhone'unda dosyaya dokununca uygulama gerekmeden açılır; \"AR\" sekmesiyle tasarımı önündeki zemine gerçek ölçüsünde koyar. Bahçenin kendisine otomatik oturmaz (bu yalnız bizim uygulamada olur); Android'de açılmaz.")
                 }
             } else {
                 Text("Ölçüm okunamadı.").foregroundStyle(.secondary)
@@ -185,6 +199,37 @@ struct OlcumDetay: View {
         do {
             paylasilan = PaylasimDosyasi(url: try Depo.geciciDosya("\(k.dosyaAdi) plan.pdf", PlanPDF.olustur(k, hedefKot: hedefKot)))
         } catch { hata = error.localizedDescription }
+    }
+
+    /// Konsept dokulu zemin + objeler → tek .usdz (iPhone Quick Look ile uygulamasız açılır).
+    private func usdzPaylas(_ k: OlcumKaydi, cevir: Bool) {
+        usdzHazirlaniyor = true
+        let klasor = klasor
+        Task.detached {
+            var zeminler: [USDZDisa.Zemin] = []
+            if let ag = ZeminKatmani.ag(k) {
+                for kons in k.konseptler ?? [] {
+                    guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }),
+                          let ham = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage else { continue }
+                    let img = KonseptTemizleme.temiz(ham, kamera: foto.kamera, objeler: k.objeler ?? [])
+                    let u = ZeminKatmani.ucgenler(ag: ag, kamera: foto.kamera)
+                    if !u.dizin.isEmpty { zeminler.append(.init(konum: u.konum, uv: u.uv, dizin: u.dizin, doku: img)) }
+                }
+            }
+            let objeler: [USDZDisa.Obje] = (k.objeler ?? []).compactMap { o in
+                Bundle.main.url(forResource: Kutuphane.eskiAdlar[o.tur] ?? o.tur, withExtension: "usdz").map {
+                    USDZDisa.Obje(dosya: $0, konum: SIMD3<Float>(Float(o.x), Float(o.y), Float(o.z)), aciDerece: Float(o.aci), boy: Float(o.boy))
+                }
+            }
+            let hedef = FileManager.default.temporaryDirectory.appendingPathComponent("\(k.dosyaAdi) 3B tasarim.usdz")
+            var sonuc: URL?, hataMetni: String?
+            do { try USDZDisa.yaz(zeminler: zeminler, objeler: objeler, hedef: hedef, vCevir: cevir); sonuc = hedef }
+            catch { hataMetni = String(localized: "3B tasarım dosyası oluşturulamadı.") + " (\(error))" }
+            await MainActor.run {
+                usdzHazirlaniyor = false
+                if let sonuc { paylasilan = PaylasimDosyasi(url: sonuc) } else { hata = hataMetni }
+            }
+        }
     }
 
     private func dxfPaylas(_ k: OlcumKaydi) {

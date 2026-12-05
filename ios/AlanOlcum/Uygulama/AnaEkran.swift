@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import SwiftUI
 import AlanCekirdek
 
@@ -5,6 +6,8 @@ struct AnaEkran: View {
     @State private var taramalar: [TaramaOzeti] = []
     @State private var paylasilan: PaylasimDosyasi?
     @State private var hata: String?
+    @State private var bilgi: String?
+    @State private var geriYukleAcik = false
 
     var body: some View {
         List {
@@ -66,6 +69,29 @@ struct AnaEkran: View {
             }
         }
         .navigationTitle("Alan Ölçüm")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { yedekle() } label: { Label("Tüm ölçümleri yedekle", systemImage: "externaldrive.badge.icloud") }
+                    Button { geriYukleAcik = true } label: { Label("Yedekten geri yükle", systemImage: "arrow.down.doc") }
+                } label: { Image(systemName: "ellipsis.circle") }
+            }
+        }
+        .fileImporter(isPresented: $geriYukleAcik, allowedContentTypes: [.folder]) { sonuc in
+            switch sonuc {
+            case .success(let url):
+                let (e, a) = Depo.geriYukle(url)
+                taramalar = Depo.taramalar()
+                bilgi = e + a == 0
+                    ? String(localized: "Bu klasörde ölçüm bulunamadı. Yedek ZIP'ini önce Dosyalar'da dokunarak aç, çıkan klasörü seç.")
+                    : String(localized: "Geri yüklenen ölçüm:") + " \(e)" + (a > 0 ? " · " + String(localized: "zaten var, atlandı:") + " \(a)" : "")
+            case .failure(let e):
+                hata = e.localizedDescription
+            }
+        }
+        .alert("Bilgi", isPresented: Binding(get: { bilgi != nil }, set: { if !$0 { bilgi = nil } })) {
+            Button("Tamam", role: .cancel) {}
+        } message: { Text(bilgi ?? "") }
         .onAppear { taramalar = Depo.taramalar() }
         .sheet(item: $paylasilan) { d in
             PaylasimSayfasi(dosya: d.url)
@@ -74,6 +100,20 @@ struct AnaEkran: View {
             Button("Tamam", role: .cancel) {}
         } message: {
             Text(hata ?? "")
+        }
+    }
+
+    /// Tüm ölçümler tek ZIP: "Dosyalar'a kaydet" ile iCloud Drive'a koyulur (telefon kaybolsa da kalır).
+    private func yedekle() {
+        do {
+            let z = try Depo.zip(Depo.kok)
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+            let ad = FileManager.default.temporaryDirectory.appendingPathComponent("Alan Olcum yedek \(f.string(from: Date())).zip")
+            try? FileManager.default.removeItem(at: ad)
+            try FileManager.default.moveItem(at: z, to: ad)
+            paylasilan = PaylasimDosyasi(url: ad)
+        } catch {
+            hata = error.localizedDescription
         }
     }
 

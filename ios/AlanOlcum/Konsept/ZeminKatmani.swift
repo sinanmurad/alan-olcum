@@ -13,8 +13,8 @@ enum ZeminKatmani {
         return ZeminAgi(sinir: sinir, kotlar: kotlar, hucre: hucre)
     }
 
-    /// `vCevir`: doku koordinat kuralı cihazda ters çıkarsa düzeltmek için (Saha gösteriminde "Sorun giderme").
-    static func varlik(ag: ZeminAgi, kamera: FotoKamerasi, doku: CGImage, opaklik: Float, vCevir: Bool = false) throws -> ModelEntity? {
+    /// Fotoğrafta görünen zemin üçgenleri ve izdüşümlü doku koordinatları (u sağa, v aşağı; 0…1).
+    static func ucgenler(ag: ZeminAgi, kamera: FotoKamerasi) -> (konum: [SIMD3<Float>], uv: [SIMD2<Float>], dizin: [UInt32]) {
         var konumlar: [SIMD3<Float>] = []
         var uvler: [SIMD2<Float>] = []
         var dizin: [UInt32] = []
@@ -27,10 +27,19 @@ enum ZeminKatmani {
             guard uv.count == 3, uv.allSatisfy({ $0.0 >= -pay && $0.0 <= 1 + pay && $0.1 >= -pay && $0.1 <= 1 + pay }) else { continue }
             for (p, t) in zip(kose, uv) {
                 konumlar.append(SIMD3<Float>(Float(p.x), Float(p.y) + 0.005, Float(p.z))) // zeminin 5 mm üstü
-                uvler.append(SIMD2<Float>(Float(t.0), vCevir ? Float(t.1) : Float(1 - t.1))) // doku: v aşağıdan yukarı
+                uvler.append(SIMD2<Float>(Float(t.0), Float(t.1)))
                 dizin.append(UInt32(konumlar.count - 1))
             }
         }
+        return (konumlar, uvler, dizin)
+    }
+
+    /// `vCevir`: doku koordinat kuralı cihazda ters çıkarsa düzeltmek için (Saha gösteriminde "Sorun giderme").
+    static func varlik(ag: ZeminAgi, kamera: FotoKamerasi, doku: CGImage, opaklik: Float, vCevir: Bool = false) throws -> ModelEntity? {
+        let u = ucgenler(ag: ag, kamera: kamera)
+        let konumlar = u.konum
+        var dizin = u.dizin
+        let uvler = u.uv.map { SIMD2<Float>($0.x, vCevir ? $0.y : 1 - $0.y) } // RealityKit dokusu: v aşağıdan yukarı
         guard !dizin.isEmpty else { return nil }
         // İki yüzlü: alttan/üstten bakınca da görünsün.
         for t in stride(from: 0, to: dizin.count, by: 3) { dizin += [dizin[t], dizin[t + 2], dizin[t + 1]] }

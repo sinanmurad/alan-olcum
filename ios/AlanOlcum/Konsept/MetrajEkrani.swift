@@ -79,6 +79,11 @@ struct MetrajEkrani: View {
                     }
                 }
                 Section {
+                    NavigationLink {
+                        TeklifEkrani(klasor: klasor, fotoAdi: fotoAdi, baslangic: teklifKalemleri)
+                    } label: {
+                        Label("Fiyat teklifi hazırla (PDF)", systemImage: "turkishlirasign.circle").font(.headline).foregroundStyle(.green)
+                    }
                     Button { csvPaylas() } label: { Label("Metraj listesini paylaş (CSV)", systemImage: "tablecells") }
                 }
             }
@@ -104,6 +109,15 @@ struct MetrajEkrani: View {
         let gorunen = zip(indeksler, etiketler).filter { $0.1 >= 0 && adlar[$0.1] != Self.yokSay }
         let s = Kumeleme.sinirUzunluklari(indeksler: gorunen.map(\.0), adlar: gorunen.map { adlar[$0.1] }, hucre: hucreBoyu)
         return s.map { ($0.key.replacingOccurrences(of: "|", with: " – "), $0.value * olcekKatsayisi) }.sorted { $0.1 > $1.1 }
+    }
+
+    /// Teklife giden kalemler: malzeme alanları, malzeme sınırları (bordür), sahaya konan objeler (adet).
+    private var teklifKalemleri: [Teklif.Kalem] {
+        var l = toplamlar.map { Teklif.Kalem(ad: $0.0, miktar: ($0.1 * 100).rounded() / 100, birim: "m²", birimFiyat: 0) }
+        l += sinirlar.map { Teklif.Kalem(ad: String(localized: "Sınır") + " " + $0.0, miktar: ($0.1 * 100).rounded() / 100, birim: "m", birimFiyat: 0) }
+        let objeler = Dictionary(grouping: kayit?.objeler ?? [], by: { Kutuphane.oge($0.tur)?.ad ?? $0.tur })
+        l += objeler.keys.sorted().map { Teklif.Kalem(ad: $0, miktar: Double(objeler[$0]!.count), birim: String(localized: "adet"), birimFiyat: 0) }
+        return l
     }
 
     private func hesapla() async {
