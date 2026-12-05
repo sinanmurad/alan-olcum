@@ -52,6 +52,8 @@ python -m alanolcum olc /tmp/s/kareler /tmp/s/mesafeler.json --cikti /tmp/s/sonu
 
 Sentetik saha: 8×6 m dikdörtgen, 5 plaka, 112 kare. Tüm sonuçlar sentetik; gerçek sahada henüz denenmedi. Sonuçlar [`docs/test-sonuclari.md`](docs/test-sonuclari.md) dosyasında.
 
-## Web sitesini yayınlama
+## Web sitesi
 
-Repo ayarlarında **Settings → Pages → Source: GitHub Actions** seç. `main` dalına her gönderimde `web/` klasörü yayınlanır. Adres: `https://sinanmurad.github.io/alan-olcum/`. iPhone'da Safari → Paylaş → **Ana Ekrana Ekle**.
+GitHub Pages `main` dalının kökünden yayınlanır; kökteki `index.html` uygulamaya (`web/`) yönlendirir.
+Adres: https://sinanmurad.github.io/alan-olcum/ (doğrudan: https://sinanmurad.github.io/alan-olcum/web/).
+iPhone'da Safari → Paylaş → **Ana Ekrana Ekle**.
