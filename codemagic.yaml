@@ -5,11 +5,12 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 45
     integrations:
-      app_store_connect: Codemagic
+      app_store_connect: Famira # Codemagic'teki App Store Connect API anahtarının adı
     environment:
       xcode: latest
-      groups:
-        - famira_secrets # CERTIFICATE_PRIVATE_KEY burada (Famira ile ortak imza sertifikası)
+      ios_signing: # Sertifika (smd_dagitim) ve profil (alanolcum_appstore) Codemagic > Code signing identities'te
+        distribution_type: app_store
+        bundle_identifier: com.sinanmurad.alanolcum
       vars:
         BUNDLE_ID: "com.sinanmurad.alanolcum"
     scripts:
@@ -19,11 +20,8 @@ workflows:
           cd ios
           sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"/" project.yml
           xcodegen generate
-      - name: İmza dosyalarını al
+      - name: İmza profilini projeye bağla
         script: |
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
-          keychain initialize
-          keychain add-certificates
           xcode-project use-profiles --project ios/AlanOlcum.xcodeproj
       - name: IPA derle
         script: |
