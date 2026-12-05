@@ -63,7 +63,7 @@ struct OlcumDetay: View {
                 Section {
                     let fotolar = k.fotograflar ?? []
                     if fotolar.isEmpty {
-                        Text("Bu ölçümde fotoğraf yok. Yeni ölçümde kamera düğmesiyle alanı ChatGPT'ye vereceğin açılardan çek.")
+                        Text("Bu ölçümde fotoğraf yok. \"Fotoğraf ekle\" ile sahada sonradan çekebilirsin.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     ForEach(fotolar) { f in
@@ -76,6 +76,12 @@ struct OlcumDetay: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
+                        }
+                    }
+                    .onDelete { idx in fotoSil(idx.map { fotolar[$0] }) }
+                    if k.kapali {
+                        NavigationLink { FotoEkleEkrani(klasor: klasor) } label: {
+                            Label("Fotoğraf ekle (sahada)", systemImage: "camera.badge.ellipsis")
                         }
                     }
                     if !(k.konseptler ?? []).isEmpty || !(k.objeler ?? []).isEmpty {
@@ -130,6 +136,21 @@ struct OlcumDetay: View {
         } footer: {
             Text("Zemin, ölçülen köşe ve kot noktalarından tahmin edilir (25 cm ızgara). Ne kadar çok kot noktası, o kadar doğru sonuç: çukur, tümsek ve eğim değişimlerini işaretle.")
         }
+    }
+
+    /// Hatalı fotoğrafı ve ona ait konsepti siler (ölçüme dokunmaz).
+    private func fotoSil(_ silinen: [OlcumKaydi.KayitliFoto]) {
+        guard var k = kayit else { return }
+        let adlar = Set(silinen.map(\.ad))
+        for f in silinen { try? FileManager.default.removeItem(at: klasor.appendingPathComponent(f.dosya)) }
+        for c in (k.konseptler ?? []) where adlar.contains(c.foto) {
+            try? FileManager.default.removeItem(at: klasor.appendingPathComponent(c.dosya))
+            if let h = c.hamDosya { try? FileManager.default.removeItem(at: klasor.appendingPathComponent(h)) }
+        }
+        k.fotograflar = (k.fotograflar ?? []).filter { !adlar.contains($0.ad) }
+        k.konseptler = (k.konseptler ?? []).filter { !adlar.contains($0.foto) }
+        try? Depo.kaydet(k, klasor: klasor)
+        kayit = k
     }
 
     private func satir(_ a: String, _ b: String) -> some View {

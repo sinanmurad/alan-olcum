@@ -181,6 +181,16 @@
         }
       }
     },
+    "Bu ölçümde fotoğraf yok. \"Fotoğraf ekle\" ile sahada sonradan çekebilirsin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This survey has no photos. Use \"Add photos\" to take them on site later."
+          }
+        }
+      }
+    },
     "Bu ölçümde fotoğraf yok. Yeni ölçümde kamera düğmesiyle alanı ChatGPT'ye vereceğin açılardan çek.": {
       "localizations": {
         "en": {
@@ -197,6 +207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This survey has no world map; the concept cannot be placed correctly. Try with a new survey."
+          }
+        }
+      }
+    },
+    "Bu ölçümün saha haritası yok; sonradan fotoğraf eklenemez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This survey has no site map; photos cannot be added later."
           }
         }
       }
@@ -257,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Photo"
+          }
+        }
+      }
+    },
+    "Fotoğraf ekle (sahada)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add photos (on site)"
           }
         }
       }
@@ -747,6 +777,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Site recognised. You can walk around."
+          }
+        }
+      }
+    },
+    "Saha tanındı. Yeşil sınır yerinde duruyorsa fotoğraf çekebilirsin; kaymışsa biraz daha etrafa bak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site recognised. If the green boundary sits in place you can take photos; if it is off, look around a bit more."
           }
         }
       }
