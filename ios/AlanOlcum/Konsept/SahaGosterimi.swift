@@ -1,0 +1,138 @@
+import AlanCekirdek
+import ARKit
+import Combine
+import RealityKit
+import SwiftUI
+
+/// Saha 2: müşteriye gösterim. Kayıtlı dünya haritasıyla sahayı tanır, konsept zemin katmanını ve
+/// kütüphane objelerini gerçek yerlerine koyar. Müşteri serbestçe dolaşır.
+final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
+    @Published private(set) var durum: String = String(localized: "Hazırlanıyor…")
+    @Published private(set) var hazir = false
+    @Published var konseptGorunur = true { didSet { zemin.isEnabled = konseptGorunur; objeler.isEnabled = konseptGorunur } }
+    @Published var opaklik: Double = 1 { didSet { opaklikUygula() } }
+
+    let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
+    private let kok = AnchorEntity(world: .zero)
+    private let zemin = Entity()
+    private let objeler = Entity()
+    private var haritaVar = false
+    private var yuklendi = false
+    private let klasor: URL
+
+    init(klasor: URL) {
+        self.klasor = klasor
+        super.init()
+    }
+
+    func baslat() {
+        let ayar = ARWorldTrackingConfiguration()
+        ayar.planeDetection = [.horizontal]
+        if let h = Depo.haritaOku(klasor) {
+            ayar.initialWorldMap = h
+            haritaVar = true
+            durum = String(localized: "Sahayı tanıyor: ölçüm yaptığın yerde dur, telefonu yavaşça etrafa gezdir.")
+        } else {
+            durum = String(localized: "Bu ölçümün dünya haritası yok; konsept doğru yere oturamaz. Yeni ölçümle dene.")
+        }
+        arView.session.delegate = self
+        arView.session.run(ayar, options: [.resetTracking, .removeExistingAnchors])
+        arView.scene.addAnchor(kok)
+        kok.addChild(zemin)
+        kok.addChild(objeler)
+    }
+
+    func durdur() { arView.session.pause() }
+
+    func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {
+        guard haritaVar else { return }
+        switch camera.trackingState {
+        case .normal:
+            if !yuklendi { yukle() }
+        case .limited(.relocalizing):
+            durum = String(localized: "Sahayı tanıyor: ölçüm yaptığın yerde dur, telefonu yavaşça etrafa gezdir.")
+        default:
+            break
+        }
+    }
+
+    private func yukle() {
+        yuklendi = true
+        guard let k = try? Depo.oku(klasor) else { durum = String(localized: "Ölçüm okunamadı."); return }
+        var parca = 0
+        if let ag = ZeminKatmani.ag(k) {
+            for kons in k.konseptler ?? [] {
+                guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }),
+                      let img = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.dosya).path)?.cgImage,
+                      let e = try? ZeminKatmani.varlik(ag: ag, kamera: foto.kamera, doku: img, opaklik: Float(opaklik))
+                else { continue }
+                zemin.addChild(e)
+                parca += 1
+            }
+        }
+        for o in k.objeler ?? [] {
+            if let e = Kutuphane.varlik(o) { objeler.addChild(e) }
+        }
+        hazir = true
+        if parca == 0 && (k.objeler ?? []).isEmpty {
+            durum = String(localized: "Saha tanındı, ama gösterilecek konsept ya da obje yok.")
+        } else {
+            durum = String(localized: "Saha tanındı. Etrafta dolaşabilirsin.")
+        }
+    }
+
+    private func opaklikUygula() {
+        for case let m as ModelEntity in zemin.children {
+            guard var mal = m.model?.materials.first as? UnlitMaterial else { continue }
+            mal.blending = .transparent(opacity: .init(floatLiteral: Float(opaklik)))
+            m.model?.materials = [mal]
+        }
+    }
+}
+
+struct SahaGosterimi: View {
+    @StateObject private var m: GosterimModeli
+    @Environment(\.dismiss) private var kapat
+
+    init(klasor: URL) { _m = StateObject(wrappedValue: GosterimModeli(klasor: klasor)) }
+
+    var body: some View {
+        ZStack {
+            ARKap(arView: m.arView).ignoresSafeArea()
+            VStack(spacing: 10) {
+                HStack {
+                    Button { kapat() } label: {
+                        Image(systemName: "xmark").font(.headline).padding(10).background(.ultraThinMaterial, in: Circle())
+                    }
+                    Spacer()
+                }
+                Text(m.durum)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .padding(8)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                Spacer()
+                if m.hazir {
+                    VStack(spacing: 8) {
+                        Picker("", selection: $m.konseptGorunur) {
+                            Text("Mevcut hali").tag(false)
+                            Text("Konsept").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        HStack {
+                            Image(systemName: "circle.lefthalf.filled")
+                            Slider(value: $m.opaklik, in: 0.2...1)
+                        }
+                    }
+                    .padding(12)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+            .padding()
+        }
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear { m.baslat() }
+        .onDisappear { m.durdur() }
+    }
+}

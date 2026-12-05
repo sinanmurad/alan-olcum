@@ -55,6 +55,34 @@ struct OlcumDetay: View {
                         }
                     }
                 }
+                Section {
+                    let fotolar = k.fotograflar ?? []
+                    if fotolar.isEmpty {
+                        Text("Bu ölçümde fotoğraf yok. Yeni ölçümde kamera düğmesiyle alanı ChatGPT'ye vereceğin açılardan çek.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    ForEach(fotolar) { f in
+                        NavigationLink { KonseptEkrani(klasor: klasor, fotoAdi: f.ad) } label: {
+                            HStack {
+                                FotoKucuk(url: klasor.appendingPathComponent(f.dosya))
+                                VStack(alignment: .leading) {
+                                    Text(f.ad).font(.headline)
+                                    Text(k.konseptler?.contains { $0.foto == f.ad } == true ? "Konsept yüklendi" : "Konsept bekleniyor")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    if !(k.konseptler ?? []).isEmpty || !(k.objeler ?? []).isEmpty {
+                        NavigationLink { SahaGosterimi(klasor: klasor) } label: {
+                            Label("Sahada göster (AR)", systemImage: "arkit").font(.headline).foregroundStyle(.green)
+                        }
+                    }
+                } header: {
+                    Text("Konsept")
+                } footer: {
+                    Text("Fotoğrafı ChatGPT'ye gönder, ürettiğin konsepti geri yükle. \"Sahada göster\" ile konsept ve objeler gerçek yerlerine oturur; ölçümü yaptığın yerden başla.")
+                }
                 hafriyatBolumu(p)
                 Section("Dışa aktar") {
                     Button { pdfPaylas(k) } label: { Label("Kotlu plan (PDF)", systemImage: "doc.richtext") }
@@ -123,6 +151,17 @@ struct OlcumDetay: View {
             let metin = DXF.yaz(k.plan, baslik: k.ad)
             paylasilan = PaylasimDosyasi(url: try Depo.geciciDosya("\(k.dosyaAdi) plan.dxf", Data(metin.utf8)))
         } catch { hata = error.localizedDescription }
+    }
+}
+
+struct FotoKucuk: View {
+    let url: URL
+    var body: some View {
+        Group {
+            if let g = UIImage(contentsOfFile: url.path) { Image(uiImage: g).resizable().scaledToFill() } else { Color.gray.opacity(0.2) }
+        }
+        .frame(width: 54, height: 72)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 

@@ -1,6 +1,7 @@
 import ARKit
 import AlanCekirdek
 import Combine
+import ImageIO
 import RealityKit
 import SwiftUI
 
@@ -43,6 +44,8 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var etiketler: [Etiket] = []
     @Published private(set) var kareSayisi = 0
     @Published private(set) var takipMesaji: String?
+    @Published private(set) var fotograflar: [OlcumKaydi.KayitliFoto] = []
+    @Published private(set) var flas = false
 
     let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
     private let kok = AnchorEntity(world: .zero)
@@ -176,6 +179,42 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         yenidenCiz()
     }
 
+    /// Konumu ve açısı kayıtlı fotoğraf çeker (konsept için ChatGPT'ye bu fotoğraflar gider).
+    func fotoCek() {
+        guard let klasor, let frame = arView.session.currentFrame, case .normal = frame.camera.trackingState else { return }
+        let ad = "F\(fotograflar.count + 1)"
+        let dosya = "fotograflar/\(ad).jpg"
+        let t = frame.camera.transform, k = frame.camera.intrinsics, boyut = frame.camera.imageResolution
+        let foto = OlcumKaydi.KayitliFoto(
+            ad: ad, dosya: dosya,
+            kameraDunya: [t.columns.0, t.columns.1, t.columns.2, t.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }.map(Double.init),
+            ic: [k.columns.0, k.columns.1, k.columns.2].flatMap { [$0.x, $0.y, $0.z] }.map(Double.init),
+            genislik: Double(boyut.width), yukseklik: Double(boyut.height))
+        let goruntu = CIImage(cvPixelBuffer: frame.capturedImage).oriented(.right) // dik (portre)
+        let hedef = klasor.appendingPathComponent(dosya)
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? FileManager.default.createDirectory(at: hedef.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let ci = CIContext()
+            if let renk = CGColorSpace(name: CGColorSpace.sRGB),
+               let veri = ci.jpegRepresentation(of: goruntu, colorSpace: renk, options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.92]) {
+                try? veri.write(to: hedef)
+            }
+        }
+        fotograflar.append(foto)
+        flas = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.flas = false }
+    }
+
+    /// Dünya haritasını kaydeder (sahaya dönünce konsept aynı yere otursun). Bitince `tamam` ana iş parçacığında çağrılır.
+    func haritayiKaydet(tamam: @escaping (Bool) -> Void) {
+        guard let klasor else { tamam(false); return }
+        arView.session.getCurrentWorldMap { harita, _ in
+            var oldu = false
+            if let harita { oldu = (try? Depo.haritaYaz(harita, klasor: klasor)) != nil }
+            DispatchQueue.main.async { tamam(oldu) }
+        }
+    }
+
     /// Ölçümü kaydeder; kayıt klasörünü döndürür.
     @discardableResult
     func kaydet(ad: String) throws -> URL? {
@@ -204,7 +243,8 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
             kenarlar: kenarlar.map { k in
                 let d = dogrulama(k)
                 return .init(ad: k.ad, yatayM: k.yatay, seritM: seritOlculeri[k.id], durum: d.map(OlcumKaydi.durumMetni))
-            }
+            },
+            fotograflar: fotograflar
         )
         try Depo.kaydet(kayit, klasor: klasor)
         return klasor

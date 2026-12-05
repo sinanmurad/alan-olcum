@@ -1,5 +1,6 @@
 import Foundation
 import AlanCekirdek
+import ARKit
 
 /// Kayıtlı ölçümler: Documents/Taramalar/<tarih>/ altında olcum.json, kareler.jsonl ve kareler/.
 struct TaramaOzeti: Identifiable {
@@ -26,6 +27,38 @@ struct OlcumKaydi: Codable {
         let durum: String?
     }
 
+    /// Ölçüm sırasında çekilen, konumu ve açısı bilinen fotoğraf (fotograflar/F1.jpg, dik çevrilmiş).
+    struct KayitliFoto: Codable, Identifiable {
+        let ad: String
+        let dosya: String
+        let kameraDunya: [Double]
+        let ic: [Double]
+        let genislik: Double
+        let yukseklik: Double
+        var id: String { ad }
+        var kamera: FotoKamerasi { FotoKamerasi(dunya: kameraDunya, ic: ic, genislik: genislik, yukseklik: yukseklik) }
+    }
+
+    /// ChatGPT'de üretilip yüklenen konsept (konsept/F1.jpg, fotoğrafla aynı boyda ve hizada).
+    struct KayitliKonsept: Codable {
+        let foto: String
+        var dosya: String
+        var hizalandi: Bool
+        var kumeRenkleri: [[Double]]? = nil
+        var kumeAdlari: [String]? = nil
+    }
+
+    /// Kütüphaneden sahaya konan yüksek obje (ağaç, pergola…). Konum dünya koordinatında, zemine oturur.
+    struct KayitliObje: Codable, Identifiable {
+        var id: String
+        var tur: String
+        var x: Double
+        var y: Double
+        var z: Double
+        var boy: Double
+        var aci: Double = 0
+    }
+
     static func durumMetni(_ d: Dogrulama) -> String {
         switch d {
         case .dogrulandi: return "dogrulandi"
@@ -48,6 +81,9 @@ struct OlcumKaydi: Codable {
     var zeminKilidi: Bool? = nil
     var kotNoktalari: [KayitliNokta]? = nil
     var kenarlar: [KayitliKenar]? = nil
+    var fotograflar: [KayitliFoto]? = nil
+    var konseptler: [KayitliKonsept]? = nil
+    var objeler: [KayitliObje]? = nil
     var koordinat = "ARKit dünya: metre, Y yukarı"
 }
 
@@ -72,6 +108,19 @@ enum Depo {
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         e.dateEncodingStrategy = .iso8601
         try e.encode(k).write(to: klasor.appendingPathComponent("olcum.json"), options: .atomic)
+    }
+
+    static let haritaDosyasi = "dunya.harita"
+
+    /// ARKit dünya haritası: sahaya dönünce aynı koordinatlara oturmak için.
+    static func haritaYaz(_ harita: ARWorldMap, klasor: URL) throws {
+        let veri = try NSKeyedArchiver.archivedData(withRootObject: harita, requiringSecureCoding: true)
+        try veri.write(to: klasor.appendingPathComponent(haritaDosyasi), options: .atomic)
+    }
+
+    static func haritaOku(_ klasor: URL) -> ARWorldMap? {
+        guard let veri = try? Data(contentsOf: klasor.appendingPathComponent(haritaDosyasi)) else { return nil }
+        return try? NSKeyedUnarchiver.unarchivedObject(ofClass: ARWorldMap.self, from: veri)
     }
 
     static func oku(_ klasor: URL) throws -> OlcumKaydi {

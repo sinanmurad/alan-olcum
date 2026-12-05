@@ -15,14 +15,8 @@ struct AnaEkran: View {
                     Label("Yeni ölçüm", systemImage: "ruler")
                         .font(.headline)
                 }
-                NavigationLink {
-                    TasarimEkrani()
-                } label: {
-                    Label("Tasarımı alana yerleştir", systemImage: "square.3.layers.3d")
-                        .font(.headline)
-                }
             } footer: {
-                Text("Ölçüm: önce sıfır noktası (±0.00), sonra sınır köşeleri, en son kot noktaları. \"Ölçümü gönder\" sadece ölçüleri yollar (küçük); \"Tam kayıt\" kamera karelerini de içerir.")
+                Text("Ölçüm: sıfır noktası (±0.00) → sınır köşeleri → kot noktaları; arada kamera düğmesiyle konsept fotoğrafları çek. Kayıtlı ölçüme dokununca: plan, PDF/DXF, hafriyat, konsept, metraj ve sahada gösterim.")
             }
 
             Section("Kayıtlı ölçümler") {

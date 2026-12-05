@@ -1,0 +1,191 @@
+import AlanCekirdek
+import SwiftUI
+
+/// Konsepten metraj (sistem tarifi, onaylanan karar): konseptteki renkler kümelenir, her küme bir malzemeye
+/// adlanır (yanlışı kullanıcı düzeltir), ölçülen zemin hücreleri izdüşümle kümelere düşer → malzeme başına m²
+/// ve malzeme sınır uzunlukları (ör. çim–taş yol sınırı ≈ bordür metresi).
+struct MetrajEkrani: View {
+    let klasor: URL
+    let fotoAdi: String
+
+    static let malzemeler = [String(localized: "Çim"), String(localized: "Taş / döşeme"), String(localized: "Çakıl"),
+                             String(localized: "Ahşap deck"), String(localized: "Su / havuz"), String(localized: "Bitki tarhı"),
+                             String(localized: "Toprak"), String(localized: "Beton"), String(localized: "Yok say")]
+    static var yokSay: String { malzemeler.last! }
+
+    @State private var kayit: OlcumKaydi?
+    @State private var merkezler: [Kumeleme.Renk] = []
+    @State private var adlar: [String] = []
+    @State private var hucreler: [Nokta] = []
+    @State private var etiketler: [Int] = []       // hücre → küme (−1: fotoğrafta görünmüyor)
+    @State private var hucreAlani = 0.0
+    @State private var hucreBoyu = 0.25
+    @State private var hata: String?
+    @State private var paylasilan: PaylasimDosyasi?
+
+    var body: some View {
+        List {
+            if let hata {
+                Text(hata).foregroundStyle(.secondary)
+            } else if merkezler.isEmpty {
+                ProgressView("Konsept inceleniyor…")
+            } else {
+                Section {
+                    ForEach(merkezler.indices, id: \.self) { i in
+                        HStack {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color(red: merkezler[i].x, green: merkezler[i].y, blue: merkezler[i].z))
+                                .frame(width: 36, height: 28)
+                            Picker("", selection: Binding(get: { adlar[i] }, set: { adlar[i] = $0; kaydet() })) {
+                                ForEach(Self.malzemeler, id: \.self) { Text($0).tag($0) }
+                            }
+                            .labelsHidden()
+                            Spacer()
+                            Text(Bicim.metrekare(Double(etiketler.filter { $0 == i }.count) * hucreAlani))
+                                .monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Konseptteki renk grupları")
+                } footer: {
+                    Text("Her renk grubuna malzemesini seç. Aynı malzemeyi birden çok gruba verebilirsin; toplamlar birleşir. Gölge veya gökyüzü gibi grupları \"Yok say\" yap.")
+                }
+                Section("Metraj") {
+                    ForEach(toplamlar, id: \.0) { ad, m2 in
+                        HStack { Text(ad); Spacer(); Text(Bicim.metrekare(m2)).monospacedDigit() }
+                    }
+                    let gorunmeyen = Double(etiketler.filter { $0 < 0 }.count) * hucreAlani
+                    if gorunmeyen > 0.01 {
+                        HStack { Text("Fotoğrafta görünmeyen alan").foregroundStyle(.secondary); Spacer(); Text(Bicim.metrekare(gorunmeyen)).foregroundStyle(.secondary) }
+                    }
+                }
+                if !sinirlar.isEmpty {
+                    Section {
+                        ForEach(sinirlar, id: \.0) { ad, m in
+                            HStack { Text(ad); Spacer(); Text(Bicim.metre(m)).monospacedDigit() }
+                        }
+                    } header: {
+                        Text("Malzeme sınırları")
+                    } footer: {
+                        Text("İki malzemenin buluştuğu çizginin uzunluğu (bordür, kenar taşı için). 25 cm ızgarayla ölçüldüğü için basamaklı çıkar; gerçek uzunluk biraz daha kısadır.")
+                    }
+                }
+                Section {
+                    Button { csvPaylas() } label: { Label("Metraj listesini paylaş (CSV)", systemImage: "tablecells") }
+                }
+            }
+        }
+        .navigationTitle("Metraj")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await hesapla() }
+        .sheet(item: $paylasilan) { PaylasimSayfasi(dosya: $0.url) }
+    }
+
+    private var toplamlar: [(String, Double)] {
+        var t = [String: Double]()
+        for e in etiketler where e >= 0 && adlar[e] != Self.yokSay { t[adlar[e], default: 0] += hucreAlani }
+        return t.sorted { $0.value > $1.value }
+    }
+
+    private var sinirlar: [(String, Double)] {
+        let gorunen = zip(hucreler, etiketler).filter { $0.1 >= 0 && adlar[$0.1] != Self.yokSay }
+        let s = Kumeleme.sinirUzunluklari(hucreler: gorunen.map(\.0), adlar: gorunen.map { adlar[$0.1] }, hucre: hucreBoyu)
+        return s.map { ($0.key.replacingOccurrences(of: "|", with: " – "), $0.value) }.sorted { $0.1 > $1.1 }
+    }
+
+    private func hesapla() async {
+        guard let k = try? Depo.oku(klasor) else { hata = String(localized: "Ölçüm okunamadı."); return }
+        guard let foto = k.fotograflar?.first(where: { $0.ad == fotoAdi }),
+              let kons = k.konseptler?.first(where: { $0.foto == fotoAdi }),
+              let gorsel = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.dosya).path)?.cgImage
+        else { hata = String(localized: "Önce bu fotoğraf için konsept yükle."); return }
+        guard let ag = ZeminKatmani.ag(k) else { hata = String(localized: "Metraj için sınırın kapalı olması gerekir."); return }
+        kayit = k
+        let sonuc = await Task.detached { () -> ([Kumeleme.Renk], [Int]) in
+            let ornek = PikselOrnekleyici(gorsel, enBoy: 640)
+            let renkler: [Kumeleme.Renk?] = ag.hucreler.map { h in
+                guard let (u, v) = foto.kamera.portreUV(h), (0...1).contains(u), (0...1).contains(v) else { return nil }
+                return ornek?.renk(u: u, v: v)
+            }
+            let gorunen = renkler.compactMap { $0 }
+            let m: [Kumeleme.Renk]
+            if let kayitli = kons.kumeRenkleri, !kayitli.isEmpty {
+                m = kayitli.map { Kumeleme.Renk($0[0], $0[1], $0[2]) }
+            } else {
+                m = Kumeleme.kOrtalama(gorunen, k: 6).merkezler
+            }
+            let e = renkler.map { r -> Int in
+                guard let r else { return -1 }
+                return m.indices.min { ((r - m[$0]) * (r - m[$0])).sum() < ((r - m[$1]) * (r - m[$1])).sum() } ?? -1
+            }
+            return (m, e)
+        }.value
+        hucreler = ag.hucreler
+        hucreAlani = ag.hucreAlani
+        hucreBoyu = ag.hucreBoyu
+        merkezler = sonuc.0
+        etiketler = sonuc.1
+        adlar = kons.kumeAdlari?.count == merkezler.count ? kons.kumeAdlari! : merkezler.map(Self.tahmin)
+        if merkezler.isEmpty { hata = String(localized: "Ölçülen alan bu fotoğrafta görünmüyor.") }
+        kaydet()
+    }
+
+    /// İlk tahmin: rengin tonuna göre (kullanıcı düzeltir).
+    static func tahmin(_ r: Kumeleme.Renk) -> String {
+        let (R, G, B) = (r.x, r.y, r.z)
+        if G > R * 1.12 && G > B * 1.12 { return malzemeler[0] }                 // yeşil → çim
+        if B > R * 1.15 && B > G * 1.0 { return malzemeler[4] }                  // mavi → su
+        if R > G * 1.15 && G > B * 1.1 { return malzemeler[3] }                  // kahve/turuncu → ahşap
+        let parlak = (R + G + B) / 3
+        if abs(R - G) < 0.06 && abs(G - B) < 0.08 { return parlak > 0.55 ? malzemeler[7] : malzemeler[1] } // gri
+        return malzemeler[2]
+    }
+
+    private func kaydet() {
+        guard var k = kayit, var l = k.konseptler, let i = l.firstIndex(where: { $0.foto == fotoAdi }), !merkezler.isEmpty else { return }
+        l[i].kumeRenkleri = merkezler.map { [$0.x, $0.y, $0.z] }
+        l[i].kumeAdlari = adlar
+        k.konseptler = l
+        kayit = k
+        try? Depo.kaydet(k, klasor: klasor)
+    }
+
+    private func csvPaylas() {
+        var satirlar = ["Kalem;Miktar;Birim"]
+        for (ad, m2) in toplamlar { satirlar.append("\(ad);\(String(format: "%.2f", m2));m2") }
+        for (ad, m) in sinirlar { satirlar.append("Sınır \(ad);\(String(format: "%.2f", m));m") }
+        let veri = Data(("\u{FEFF}" + satirlar.joined(separator: "\n")).utf8) // Excel Türkçe karakter için BOM
+        let ad = (kayit?.dosyaAdi ?? "olcum") + " metraj.csv"
+        if let url = try? Depo.geciciDosya(ad, veri) { paylasilan = PaylasimDosyasi(url: url) }
+    }
+}
+
+/// Görseli küçültüp piksel rengini okur (0…1 RGB, 3×3 ortalama).
+struct PikselOrnekleyici {
+    let w: Int, h: Int
+    let veri: [UInt8]
+
+    init?(_ g: CGImage, enBoy: Int) {
+        let o = min(1, Double(enBoy) / Double(max(g.width, g.height)))
+        w = max(1, Int(Double(g.width) * o)); h = max(1, Int(Double(g.height) * o))
+        var tampon = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &tampon, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.draw(g, in: CGRect(x: 0, y: 0, width: w, height: h))
+        veri = tampon
+    }
+
+    func renk(u: Double, v: Double) -> Kumeleme.Renk {
+        let x = min(w - 1, max(0, Int(u * Double(w)))), y = min(h - 1, max(0, Int(v * Double(h))))
+        var t = Kumeleme.Renk.zero
+        var n = 0.0
+        for dy in -1...1 { for dx in -1...1 {
+            let xx = min(w - 1, max(0, x + dx)), yy = min(h - 1, max(0, y + dy))
+            let i = (yy * w + xx) * 4
+            t += Kumeleme.Renk(Double(veri[i]), Double(veri[i + 1]), Double(veri[i + 2])) / 255
+            n += 1
+        } }
+        return t / n
+    }
+}

@@ -25,6 +25,8 @@ struct OlcumEkrani: View {
 
             Nisangah(bulundu: m.nisanVar)
 
+            if m.flas { Color.white.opacity(0.6).ignoresSafeArea().allowsHitTesting(false) }
+
             VStack(spacing: 8) {
                 ustPanel
                 Spacer()
@@ -136,6 +138,15 @@ struct OlcumEkrani: View {
                 .buttonStyle(YuvarlakDugme())
                 .disabled(m.noktalar.count < 2)
         }
+        .overlay(alignment: .topTrailing) {
+            // Konsept fotoğrafı: alanı ChatGPT'ye vereceğin açıdan çek.
+            Button { m.fotoCek() } label: {
+                Label("\(m.fotograflar.count)", systemImage: "camera.fill").font(.headline)
+            }
+            .buttonStyle(YuvarlakDugme())
+            .disabled(m.takipMesaji != nil)
+            .offset(y: -64)
+        }
     }
 
     private func kaydetVeCik() {
@@ -144,7 +155,7 @@ struct OlcumEkrani: View {
             f.dateStyle = .medium
             f.timeStyle = .short
             try m.kaydet(ad: ad.isEmpty ? f.string(from: Date()) : ad)
-            kapatEkran()
+            m.haritayiKaydet { _ in kapatEkran() }
         } catch {
             hata = error.localizedDescription
         }
