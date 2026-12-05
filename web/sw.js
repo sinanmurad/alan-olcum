@@ -1,9 +1,10 @@
 // Service worker: uygulama kabuğu ve büyük kütüphaneler önbellekte; sahada zayıf internette de açılır.
-const SURUM = 'alan-olcum-v3';
+const SURUM = 'alan-olcum-v4';
 const KABUK = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/kareSecici.js', 'js/kurallar.js', 'js/plakaIsci.js',
   'ikon/ikon-180.png', 'ikon/ikon-192.png', 'ikon/ikon-512.png',
+  'ar/cetvel.usdz', 'ar/cetvel.png', 'ar/ornek_bahce.usdz', 'ar/ornek_bahce.png',
 ];
 
 self.addEventListener('install', (e) => {

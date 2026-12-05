@@ -22,32 +22,26 @@ async function yonlendir() {
 }
 window.addEventListener('hashchange', yonlendir);
 
-// ---------- Ana ekran ----------
+// ---------- Ana ekran: hologram testi ----------
 async function anaEkran() {
   ekran.onchange = null;
-  const liste = (await db.taramalar()).sort((a, b) => b.olusturma - a.olusturma);
+  const arVar = document.createElement('a').relList.supports('ar');
   ekran.innerHTML = `
-    <header><h1>Alan Ölçüm</h1><p class="ince">Tara → ölç → kontrol</p></header>
+    <header><h1>Alan Ölçüm</h1><p class="ince">Hologram testi · gerçek ölçek</p></header>
+    ${arVar ? '' : '<section class="kart"><p>Bu test iPhone Safari\'de çalışır. Bu sayfayı iPhone\'da Safari ile aç.</p></section>'}
     <section class="kart">
-      <button class="ana-dugme" id="yeni">+ Yeni saha taraması</button>
-      <button class="ikincil" id="kalibrasyon">Kamera kalibrasyonu çek</button>
-    </section>
-    <section>
-      <h2>Taramalar</h2>
-      ${liste.length ? '' : '<p class="ince">Henüz tarama yok.</p>'}
-      ${liste.map((t) => `
-        <a class="satir" href="#tarama/${t.id}">
-          <span><b>${esc(t.ad)}</b><br><span class="ince">${t.tur === 'kalibrasyon' ? 'Kalibrasyon' : 'Saha'} · ${t.kareSayisi || 0} kare · ${new Date(t.olusturma).toLocaleString('tr-TR')}</span></span>
-          <span>›</span>
-        </a>`).join('')}
+      <h2>1. Ölçek testi: 2 × 2 m çerçeve</h2>
+      <p class="ince">Resme dokun. Kamerayı yere tut, birkaç saniye gezdir; çerçeve zemine oturur. Yanına şerit metre koy: çerçevenin kenarı tam 2 m, kırmızı çentikler 50 cm aralıklı, köşedeki direk 1 m. Şeritle aradaki farkı bana yaz.</p>
+      <a rel="ar" href="ar/cetvel.usdz#allowsContentScaling=0"><img class="ar-resim" src="ar/cetvel.png" alt="2 × 2 m ölçek çerçevesi"></a>
     </section>
     <section class="kart">
-      <a class="satir" href="baski/plakalar_A4.pdf" target="_blank">Plakaları yazdır (A4, %100 ölçek) <span>›</span></a>
-      <a class="satir" href="baski/kalibrasyon_tahtasi_A4.pdf" target="_blank">Kalibrasyon tahtasını yazdır <span>›</span></a>
-      <a class="satir" href="#rehber">Sahada nasıl çekilir <span>›</span></a>
+      <h2>2. Örnek tasarım: 4 × 3 m bahçe</h2>
+      <p class="ince">Çim, 1 m taş yol, iki ağaç, bank, bordür. Kırmızı direk başlangıç köşesi: sürükleyip gerçek bir köşeye getir, iki parmakla döndür. Büyütüp küçültme kapalı, ölçü hep 1:1.</p>
+      <a rel="ar" href="ar/ornek_bahce.usdz#allowsContentScaling=0"><img class="ar-resim" src="ar/ornek_bahce.png" alt="4 × 3 m örnek bahçe"></a>
+    </section>
+    <section class="kart">
+      <p class="ince">Sıradaki adım: plakasız ölçüm (kamerayla tara, ölçü otomatik çıksın) ve kendi tasarımını yükleme.</p>
     </section>`;
-  $('#yeni').onclick = () => yeniTarama('saha');
-  $('#kalibrasyon').onclick = () => yeniTarama('kalibrasyon');
 }
 
 async function yeniTarama(tur) {
