@@ -47,6 +47,8 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var fotograflar: [OlcumKaydi.KayitliFoto] = []
     @Published private(set) var flas = false
     @Published private(set) var yapisma: Yapisma.Tur = .yok
+    @Published private(set) var zeminAlcaliyor = false
+    @Published var yapismaAcik = true
     @Published private(set) var bulutSayisi = 0
     /// Şeritle ölçek düzeltmesi; ham koordinatlara dokunmaz, çıktılarda uygulanır.
     @Published var olcekKatsayisi: Double = 1
@@ -364,6 +366,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         var yeniEngel = false
         var yeniKapanacak = false
         var yeniYapisma: Yapisma.Tur = .yok
+        var yeniAlcalma = false
         switch asama {
         case .sifir:
             nisan = ARAraclari.ortadanIsin(arView) // eşik basamak olabilir: her yüzey
@@ -375,19 +378,31 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
                 if let ham = ARAraclari.ortadanIsin(arView), let n = nisan,
                    simd_distance(isin.baslangic, ham) < simd_distance(isin.baslangic, n),
                    Double(ham.y - zy) > Zemin.engelEsigi {
-                    yeniEngel = true // nişangâh zemine değil önündeki bir şeye (duvar, mobilya) bakıyor
+                    yeniEngel = true // nişangâh zemine değil önündeki bir şeye (duvar, mobilya) ya da yükselen zemine bakıyor
+                }
+                // Zemin kilit düzleminden aşağıdaysa (çukur, eğim aşağı) gerçek yüzey kullanılır: zeminin altında engel olamaz.
+                if let yatay = ARAraclari.ortadanIsin(arView, hizalama: .horizontal), Double(zy - yatay.y) > Zemin.esikAlcalma {
+                    nisan = yatay
+                    yeniAlcalma = true
                 }
             } else {
-                nisan = ARAraclari.ortadanIsin(arView, hizalama: .horizontal) // duvarlar yok sayılır
+                // Eğimli arazi: önce yatay yüzey, yoksa (eğimde) herhangi bir yüzey.
+                nisan = ARAraclari.ortadanIsin(arView, hizalama: .horizontal) ?? ARAraclari.ortadanIsin(arView)
             }
             if let n = nisan, Zemin.kapanmayaYakin(nokta(n), noktalar: noktalarCift) {
                 yeniKapanacak = true
                 nisan = noktalar.first // mıknatıs: ilk noktaya yapışır
-            } else if let n = nisan {
-                // Duvar / bordür dibine ve köşesine yapışma (algılanan dikey yüzeylerden).
+            } else if yapismaAcik, let n = nisan {
+                // Duvar / bordür dibine ve köşesine yapışma (algılanan dikey yüzeylerden, yalnızca yüzeyin kendi
+                // genişliği içinde: duvarın hayali uzantısı bahçeye çekmesin).
                 let duzlemler = (arView.session.currentFrame?.anchors ?? []).compactMap { a -> Yapisma.DikeyDuzlem? in
                     guard let d = a as? ARPlaneAnchor, d.alignment == .vertical else { return nil }
                     let t = d.transform
+                    let yerel = simd_inverse(t) * SIMD4<Float>(n.x, n.y, n.z, 1)
+                    let e = d.planeExtent
+                    let c = cos(-e.rotationOnYAxis), s = sin(-e.rotationOnYAxis)
+                    let lx = (yerel.x - d.center.x) * c + (yerel.z - d.center.z) * s
+                    guard abs(lx) <= e.width / 2 + 0.3 else { return nil }
                     let merkez = t * SIMD4<Float>(d.center.x, d.center.y, d.center.z, 1)
                     return Yapisma.DikeyDuzlem(nokta: Nokta(Double(merkez.x), Double(merkez.y), Double(merkez.z)),
                                                normal: Nokta(Double(t.columns.1.x), Double(t.columns.1.y), Double(t.columns.1.z)))
@@ -397,11 +412,12 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
                 yeniYapisma = tur
             }
         case .kot:
-            nisan = ARAraclari.ortadanIsin(arView, hizalama: .horizontal)
+            nisan = ARAraclari.ortadanIsin(arView, hizalama: .horizontal) ?? ARAraclari.ortadanIsin(arView)
         }
         if engelVar != yeniEngel { DispatchQueue.main.async { self.engelVar = yeniEngel } }
         if kapanacak != yeniKapanacak { DispatchQueue.main.async { self.kapanacak = yeniKapanacak } }
         if yapisma != yeniYapisma { DispatchQueue.main.async { self.yapisma = yeniYapisma } }
+        if zeminAlcaliyor != yeniAlcalma { DispatchQueue.main.async { self.zeminAlcaliyor = yeniAlcalma } }
     }
 
     // MARK: - ARSessionDelegate

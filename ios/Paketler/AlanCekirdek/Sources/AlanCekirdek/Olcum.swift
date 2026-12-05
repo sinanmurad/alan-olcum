@@ -78,6 +78,8 @@ public enum Olcum {
 public enum Zemin {
     /// Kilitli zeminde, nişangâh gerçek yüzeyden bu kadar yukarıda kalırsa "önünde engel var" uyarısı verilir.
     public static let engelEsigi = 0.10
+    /// Gerçek yatay yüzey kilit düzleminin bu kadar altındaysa (çukur, aşağı eğim) onu kullan.
+    public static let esikAlcalma = 0.05
     /// İlk noktaya bu yatay mesafeden yakınsa şekil o noktada kapanır.
     public static let kapanmaEsigi = 0.15
     /// Işının zemine bu mesafeden uzakta değmesi kabul edilmez (yanlış ölçüm riski).

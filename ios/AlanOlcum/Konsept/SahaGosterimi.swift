@@ -11,6 +11,10 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var hazir = false
     @Published var konseptGorunur = true { didSet { zemin.isEnabled = konseptGorunur; objeler.isEnabled = konseptGorunur } }
     @Published var opaklik: Double = 1 { didSet { opaklikUygula() } }
+    @Published var vCevir = UserDefaults.standard.bool(forKey: "dokuVCevir") {
+        didSet { UserDefaults.standard.set(vCevir, forKey: "dokuVCevir"); if yuklendi { zeminiKur() } }
+    }
+    private var kayit: OlcumKaydi?
 
     let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
     private let kok = AnchorEntity(world: .zero)
@@ -59,17 +63,8 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     private func yukle() {
         yuklendi = true
         guard let k = try? Depo.oku(klasor) else { durum = String(localized: "Ölçüm okunamadı."); return }
-        var parca = 0
-        if let ag = ZeminKatmani.ag(k) {
-            for kons in k.konseptler ?? [] {
-                guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }),
-                      let img = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.dosya).path)?.cgImage,
-                      let e = try? ZeminKatmani.varlik(ag: ag, kamera: foto.kamera, doku: img, opaklik: Float(opaklik))
-                else { continue }
-                zemin.addChild(e)
-                parca += 1
-            }
-        }
+        kayit = k
+        let parca = zeminiKur()
         for o in k.objeler ?? [] {
             if let e = Kutuphane.varlik(o) { objeler.addChild(e) }
         }
@@ -79,6 +74,22 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         } else {
             durum = String(localized: "Saha tanındı. Etrafta dolaşabilirsin.")
         }
+    }
+
+    @discardableResult
+    private func zeminiKur() -> Int {
+        zemin.children.removeAll()
+        guard let k = kayit, let ag = ZeminKatmani.ag(k) else { return 0 }
+        var parca = 0
+        for kons in k.konseptler ?? [] {
+            guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }),
+                  let img = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage,
+                  let e = try? ZeminKatmani.varlik(ag: ag, kamera: foto.kamera, doku: img, opaklik: Float(opaklik), vCevir: vCevir)
+            else { continue }
+            zemin.addChild(e)
+            parca += 1
+        }
+        return parca
     }
 
     private func opaklikUygula() {
@@ -123,6 +134,10 @@ struct SahaGosterimi: View {
                             Image(systemName: "circle.lefthalf.filled")
                             Slider(value: $m.opaklik, in: 0.2...1)
                         }
+                        DisclosureGroup("Sorun giderme") {
+                            Toggle("Konsept baş aşağı görünüyorsa çevir", isOn: $m.vCevir).font(.footnote)
+                        }
+                        .font(.footnote)
                     }
                     .padding(12)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))

@@ -8,6 +8,7 @@ struct OlcumEkrani: View {
     @State private var ad = ""
     @State private var hata: String?
     @State private var dogrulamaAcik = false
+    @State private var haritaHatasi = false
 
     var body: some View {
         ZStack {
@@ -44,6 +45,12 @@ struct OlcumEkrani: View {
             TextField("Ad (ör. Ahmet Bey bahçe)", text: $ad)
             Button("Kaydet") { kaydetVeCik() }
             Button("Vazgeç", role: .cancel) {}
+        }
+        .alert("Saha haritası kaydedilemedi", isPresented: $haritaHatasi) {
+            Button("Tekrar dene") { m.haritayiKaydet { if $0 { kapatEkran() } else { haritaHatasi = true } } }
+            Button("Yine de çık", role: .destructive) { kapatEkran() }
+        } message: {
+            Text("Ölçüler kaydedildi, ama sahayı tanıma haritası alınamadı; konsepti sahada gösterme bu ölçümde çalışmaz. Telefonu alanın etrafında yavaşça gezdirip tekrar dene.")
         }
         .alert("Hata", isPresented: Binding(get: { hata != nil }, set: { if !$0 { hata = nil } })) {
             Button("Tamam", role: .cancel) {}
@@ -89,6 +96,8 @@ struct OlcumEkrani: View {
             bant(mesaj, renk: .yellow)
         } else if m.yapisma != .yok && m.asama == .sinir {
             bant(m.yapisma == .kose ? String(localized: "Köşeye yapıştı") : String(localized: "Duvar dibine yapıştı"), renk: .green)
+        } else if m.zeminAlcaliyor && m.asama == .sinir {
+            bant(String(localized: "Zemin burada daha alçak: gerçek yüzey kullanıldı. Arazi eğimliyse zemin kilidini kapat."), renk: .yellow)
         } else if m.engelVar {
             bant(String(localized: "Nişangâhın önünde engel var (duvar/mobilya). Nokta zemine indirildi; köşeyi görebildiğin yerden işaretle."), renk: .orange)
         }
@@ -101,6 +110,9 @@ struct OlcumEkrani: View {
         if m.asama == .sinir && !m.noktalar.isEmpty && !m.kapali {
             Toggle(isOn: $m.zeminKilidi) {
                 Text(m.zeminKilidi ? "Zemin kilidi açık (düz alan)" : "Zemin kilidi kapalı (eğimli arazi)").font(.footnote)
+            }
+            Toggle(isOn: $m.yapismaAcik) {
+                Text("Duvar dibine / köşeye yapış").font(.footnote)
             }
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -157,7 +169,9 @@ struct OlcumEkrani: View {
             f.dateStyle = .medium
             f.timeStyle = .short
             try m.kaydet(ad: ad.isEmpty ? f.string(from: Date()) : ad)
-            m.haritayiKaydet { _ in kapatEkran() }
+            m.haritayiKaydet { oldu in
+                if oldu { kapatEkran() } else { haritaHatasi = true }
+            }
         } catch {
             hata = error.localizedDescription
         }

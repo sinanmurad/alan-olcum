@@ -35,6 +35,12 @@ struct KonseptEkrani: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                if let k = konsept, k.hizalandi, k.hamDosya != nil {
+                    Toggle("Otomatik hizalamayı kullan", isOn: Binding(
+                        get: { k.hizalamaKullan ?? true },
+                        set: { yeni in hizalamaSec(yeni) }))
+                        .font(.footnote)
+                }
             } footer: {
                 if let k = konsept, !k.hizalandi {
                     Text("Konsept fotoğrafa otomatik hizalanamadı; boyutu eşitlendi. ChatGPT'den aynı açıyı koruyan bir görsel istersen daha iyi oturur.")
@@ -138,12 +144,24 @@ struct KonseptEkrani: View {
     private func yukle() {
         kayit = try? Depo.oku(klasor)
         if let f = foto { fotoGorsel = UIImage(contentsOfFile: klasor.appendingPathComponent(f.dosya).path) }
-        if let k = konsept { konseptGorsel = UIImage(contentsOfFile: klasor.appendingPathComponent(k.dosya).path) }
+        if let k = konsept { konseptGorsel = UIImage(contentsOfFile: klasor.appendingPathComponent(k.etkinDosya).path) }
     }
 
     private func kaydet() {
         guard let kayit else { return }
         try? Depo.kaydet(kayit, klasor: klasor)
+    }
+
+    /// Hizalanmış ile ham görsel arasında seçim (sahada hangisi daha iyi oturuyorsa).
+    private func hizalamaSec(_ kullan: Bool) {
+        guard var k = kayit, var l = k.konseptler, let i = l.firstIndex(where: { $0.foto == fotoAdi }) else { return }
+        l[i].hizalamaKullan = kullan
+        l[i].kumeRenkleri = nil   // metraj yeniden hesaplansın
+        l[i].kumeAdlari = nil
+        k.konseptler = l
+        kayit = k
+        kaydet()
+        konseptGorsel = UIImage(contentsOfFile: klasor.appendingPathComponent(l[i].etkinDosya).path)
     }
 
     private func fotoPaylas() {
@@ -160,12 +178,13 @@ struct KonseptEkrani: View {
             let sonuc = await Task.detached { KonseptHizalama.hizala(konsept: kGorsel, foto: fGorsel) }.value
             await MainActor.run {
                 guard let sonuc, var k = kayit else { bilgi = String(localized: "Konsept işlenemedi."); return }
-                let dosya = "konsept/\(fotoAdi).jpg"
+                let dosya = "konsept/\(fotoAdi).jpg", hamDosya = "konsept/\(fotoAdi)_ham.jpg"
                 let hedef = klasor.appendingPathComponent(dosya)
                 try? FileManager.default.createDirectory(at: hedef.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? sonuc.jpeg.write(to: hedef, options: .atomic)
+                try? sonuc.hamJpeg.write(to: klasor.appendingPathComponent(hamDosya), options: .atomic)
                 var liste = (k.konseptler ?? []).filter { $0.foto != fotoAdi }
-                liste.append(.init(foto: fotoAdi, dosya: dosya, hizalandi: sonuc.hizalandi))
+                liste.append(.init(foto: fotoAdi, dosya: dosya, hizalandi: sonuc.hizalandi, hamDosya: hamDosya))
                 k.konseptler = liste
                 kayit = k
                 kaydet()

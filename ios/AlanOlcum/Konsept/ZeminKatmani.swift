@@ -13,7 +13,8 @@ enum ZeminKatmani {
         return ZeminAgi(sinir: sinir, kotlar: kotlar, hucre: hucre)
     }
 
-    static func varlik(ag: ZeminAgi, kamera: FotoKamerasi, doku: CGImage, opaklik: Float) throws -> ModelEntity? {
+    /// `vCevir`: doku koordinat kuralı cihazda ters çıkarsa düzeltmek için (Saha gösteriminde "Sorun giderme").
+    static func varlik(ag: ZeminAgi, kamera: FotoKamerasi, doku: CGImage, opaklik: Float, vCevir: Bool = false) throws -> ModelEntity? {
         var konumlar: [SIMD3<Float>] = []
         var uvler: [SIMD2<Float>] = []
         var dizin: [UInt32] = []
@@ -26,7 +27,7 @@ enum ZeminKatmani {
             guard uv.count == 3, uv.allSatisfy({ $0.0 >= -pay && $0.0 <= 1 + pay && $0.1 >= -pay && $0.1 <= 1 + pay }) else { continue }
             for (p, t) in zip(kose, uv) {
                 konumlar.append(SIMD3<Float>(Float(p.x), Float(p.y) + 0.005, Float(p.z))) // zeminin 5 mm üstü
-                uvler.append(SIMD2<Float>(Float(t.0), Float(1 - t.1)))                   // doku: v aşağıdan yukarı
+                uvler.append(SIMD2<Float>(Float(t.0), vCevir ? Float(t.1) : Float(1 - t.1))) // doku: v aşağıdan yukarı
                 dizin.append(UInt32(konumlar.count - 1))
             }
         }

@@ -14,7 +14,8 @@ enum KonseptHizalama {
     static let enFazlaKayma = 0.15
 
     struct Sonuc {
-        let jpeg: Data
+        let jpeg: Data      // hizalanmış (hizalanamadıysa ham ile aynı)
+        let hamJpeg: Data   // sadece boyutu eşitlenmiş
         let hizalandi: Bool
     }
 
@@ -60,11 +61,12 @@ enum KonseptHizalama {
             }
         }
 
+        let secenek = [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9]
         guard let renk = CGColorSpace(name: CGColorSpace.sRGB),
-              let jpeg = ci.jpegRepresentation(of: sonucGoruntu, colorSpace: renk,
-                                               options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9])
+              let jpeg = ci.jpegRepresentation(of: sonucGoruntu, colorSpace: renk, options: secenek),
+              let ham = ci.jpegRepresentation(of: CIImage(cgImage: kEsit), colorSpace: renk, options: secenek)
         else { return nil }
-        return Sonuc(jpeg: jpeg, hizalandi: hizalandi)
+        return Sonuc(jpeg: jpeg, hamJpeg: ham, hizalandi: hizalandi)
     }
 }
 

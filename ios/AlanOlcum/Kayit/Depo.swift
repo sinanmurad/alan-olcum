@@ -46,6 +46,10 @@ struct OlcumKaydi: Codable {
         var hizalandi: Bool
         var kumeRenkleri: [[Double]]? = nil
         var kumeAdlari: [String]? = nil
+        var hamDosya: String? = nil
+        /// Kullanıcının seçimi: otomatik hizalanmış görsel mi, sadece boyutu eşitlenmiş mi.
+        var hizalamaKullan: Bool? = nil
+        var etkinDosya: String { (hizalamaKullan ?? hizalandi) ? dosya : (hamDosya ?? dosya) }
     }
 
     /// Kütüphaneden sahaya konan yüksek obje (ağaç, pergola…). Konum dünya koordinatında, zemine oturur.
