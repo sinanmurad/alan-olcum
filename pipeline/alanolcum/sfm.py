@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import cv2
 import pycolmap
 
 from . import kurallar as K
@@ -18,10 +19,20 @@ def calistir(kare_klasoru: Path, calisma: Path, kalibrasyon: Path | None = None)
     seyrek = calisma / "seyrek"
     seyrek.mkdir(exist_ok=True)
 
+    boyutlar = {cv2.imread(str(p)).shape[:2] for p in sorted(kare_klasoru.glob("*.jpg"))}
+    if len(boyutlar) > 1:
+        raise RuntimeError("Karelerin boyutu farklı: çekim sırasında telefon döndürülmüş. Telefonu tek yönde (dikey ya da yatay) tutarak yeniden çek.")
+    (yukseklik, genislik), = boyutlar
+
     okuyucu = pycolmap.ImageReaderOptions()
     sabit_kamera = False
     if kalibrasyon is not None:
         k = json.loads(Path(kalibrasyon).read_text())
+        if (k["genislik"], k["yukseklik"]) != (genislik, yukseklik):
+            raise RuntimeError(
+                f"Kalibrasyon {k['genislik']}×{k['yukseklik']} için yapılmış, kareler {genislik}×{yukseklik}. "
+                "Kalibrasyonu sahadaki çekimle aynı yönde (dikey/yatay) ve aynı siteyle yap."
+            )
         okuyucu.camera_model = "OPENCV"
         okuyucu.camera_params = ",".join(str(v) for v in k["opencv_params"])
         sabit_kamera = True

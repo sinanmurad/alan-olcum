@@ -9,6 +9,7 @@ Tarih: 2026-12-05. Tüm testler **sentetik** sahnede yapıldı; gerçek saha tes
 | Durum | Kontrol hataları | Kenar kontrolleri | Alan / çevre | Sonuç |
 | --- | --- | --- | --- | --- |
 | Kalibrasyonlu, 16 cm plaka | −0.4, +0.6, −0.1 mm (RMS 0.4 mm) | +1.2, −0.4, −1.4 mm | 48.00 m² / 28.00 m | KABUL |
+| Kalibrasyonlu, sıralı eşleştirme zorlandı (büyük tarama yolu) | +4.5, +1.2, +5.1 mm | +2.1, +4.5, −2.6 mm | 48.02 m² / — | KABUL |
 | Kalibrasyonsuz, 20 cm plaka (önceki sürüm) | +2.5, +0.9, −0.1 mm (RMS 1.5 mm) | −0.1, +2.5, +0.1 mm | 48.01 m² / 28.00 m | KABUL |
 | Web sitesinden çekilip dışa aktarılan ZIP | +1.8, +0.8, −0.6 mm (RMS 1.2 mm) | — | — | RED (beklenen: plakalar 20 cm çizilmiş, kural 16 cm; ölçek farkı %−19.4 yakalandı) |
 
@@ -23,4 +24,6 @@ Tarih: 2026-12-05. Tüm testler **sentetik** sahnede yapıldı; gerçek saha tes
 
 ## Web uygulaması
 
-Chrome (başsız, sahte kamera = sentetik kareler) ile uçtan uca: tarama oluşturma, mesafe girişi, çekim, canlı plaka sayacı (OpenCV.js işçi), ZIP dışa aktarma. iPhone Safari'de henüz denenmedi.
+Chrome (başsız, sahte kamera = sentetik kareler) ile uçtan uca: tarama oluşturma, mesafe girişi, çekim, canlı plaka sayacı (OpenCV.js işçi), ZIP dışa aktarma (iki adımlı: hazırla, sonra paylaş). 45 sn'de 70 kare seçildi. iPhone Safari'de henüz denenmedi; özellikle paylaşım menüsü ve kamera çözünürlüğü telefonda doğrulanmalı.
+
+Ölçüler plaka düzlemine göredir; yer çekimine göre kot bu sürümde yok.

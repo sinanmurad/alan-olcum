@@ -122,6 +122,8 @@ def olc(girdi: Path, mesafeler_yolu: Path, cikti: Path, kalibrasyon: Path | None
     # Yalnızca kullanıcının tanımladığı plakalar kullanılır; dokudan çıkan sahte tespitler elenir.
     tanimli = {m.a for m in serit} | {m.b for m in serit} | set(girdi_json.get("sinir", {}).get("plakalar", []))
     gecerli = {pid: p for pid, p in gecerli.items() if pid in tanimli}
+    rapor["plakalar"] = {ad: p for ad, p in rapor["plakalar"].items() if int(ad[1:]) in tanimli}
+    rapor["plaka_gorunumleri"] = {k: v for k, v in rapor["plaka_gorunumleri"].items() if k in tanimli}
     eksik = sorted(({m.a for m in serit} | {m.b for m in serit}) - set(gecerli))
     if eksik:
         rapor["kabul"] = False

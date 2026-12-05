@@ -32,15 +32,12 @@ def html(r: dict) -> str:
     m = r.get("metraj")
     if m:
         parcalar.append("<h2>Metraj</h2><table>")
+        parcalar.append("<p>Ölçüler plakaların oturduğu zemin düzlemine göredir. Eğimli alanda alan, eğimli yüzeyin alanıdır; gerçek kot farkı bu sürümde verilmez.</p><table>")
         parcalar.append(f"<tr><th>Alan</th><td>{m['alan_m2']:.2f} m²</td></tr>")
-        parcalar.append(f"<tr><th>Çevre</th><td>{m['cevre_m']:.2f} m</td></tr>")
-        parcalar.append(f"<tr><th>Kot aralığı</th><td>{m['kot_araligi_m']*100:.1f} cm</td></tr></table>")
-        parcalar.append("<h2>Kenarlar</h2><table><tr><th>Kenar</th><th>Yatay (m)</th><th>Eğik (m)</th><th>Kot farkı</th><th>Eğim</th></tr>")
+        parcalar.append(f"<tr><th>Çevre</th><td>{m['cevre_m']:.2f} m</td></tr></table>")
+        parcalar.append("<h2>Kenarlar</h2><table><tr><th>Kenar</th><th>Düzlemde (m)</th><th>3B (m)</th></tr>")
         for k in m["kenarlar"]:
-            parcalar.append(
-                f"<tr><td>{k['a']}–{k['b']}</td><td>{k['yatay_m']:.3f}</td><td>{k['egik_m']:.3f}</td>"
-                f"<td>{k['kot_farki_m']*100:+.1f} cm</td><td>%{k['egim_yuzde']:.1f}</td></tr>"
-            )
+            parcalar.append(f"<tr><td>{k['a']}–{k['b']}</td><td>{k['duzlemde_m']:.3f}</td><td>{k['uc_boyutlu_m']:.3f}</td></tr>")
         parcalar.append("</table>")
 
     o = r.get("olcek")

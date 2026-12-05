@@ -23,6 +23,8 @@ PLAKA_MIN_GORUNUM = 3
 HEDEF_KARE_HIZI = 2.0
 # En bulanık karelerin bu yüzdesi atılır.
 BULANIK_ATILAN_YUZDE = 20
+# Bir taramada kullanılacak en fazla kare; fazlası eşit aralıkla seyreltilir.
+MAKS_KARE = 300
 # Kare seçerken görüntünün uzun kenarı (piksel). SfM için yeterli, hızlı.
 KARE_UZUN_KENAR = 1920
 

@@ -74,6 +74,9 @@ def _bulaniklari_at_ve_yaz(adaylar, cikti: Path) -> list[Path]:
     if not adaylar:
         raise RuntimeError("Hiç kare bulunamadı.")
     esik = np.percentile([s for s, _ in adaylar], K.BULANIK_ATILAN_YUZDE)
+    if len(adaylar) > K.MAKS_KARE:
+        adim = len(adaylar) / K.MAKS_KARE
+        adaylar = [adaylar[int(i * adim)] for i in range(K.MAKS_KARE)]
     if cikti.exists():
         shutil.rmtree(cikti)
     cikti.mkdir(parents=True)

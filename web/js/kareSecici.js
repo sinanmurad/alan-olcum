@@ -36,7 +36,7 @@ export class KareSecici {
 
     const yeterliHareket = hareket >= K.minHareket;
     const uzunBekleme = simdi - this.sonZaman > K.maxBeklemeMs && hareket > K.minHareket * 0.4;
-    const al = keskin && (yeterliHareket || uzunBekleme);
+    const al = keskin && simdi - this.sonZaman >= K.minAralikMs && (yeterliHareket || uzunBekleme);
     let uyari = '';
     if (!keskin) uyari = 'Görüntü bulanık: daha yavaş hareket et.';
     if (al) {

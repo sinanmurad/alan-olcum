@@ -78,7 +78,7 @@ async function taramaEkrani(id) {
           <div class="mesafe" data-i="${i}">
             <select class="a">${plakaSecenek(m.a)}</select><span>–</span>
             <select class="b">${plakaSecenek(m.b)}</select>
-            <input class="m" inputmode="decimal" placeholder="metre" value="${m.m ?? ''}">
+            <input class="m" inputmode="decimal" placeholder="metre" value="${Number.isFinite(m.m) ? m.m : ''}">
             <button class="sil" aria-label="Sil">×</button>
           </div>`).join('')}
       </div>
@@ -95,7 +95,7 @@ async function taramaEkrani(id) {
           <div class="mesafe" data-i="${i}">
             <select class="a">${plakaSecenek(m.a)}</select><span>–</span>
             <select class="b">${plakaSecenek(m.b)}</select>
-            <input class="m" inputmode="decimal" placeholder="metre" value="${m.m ?? ''}">
+            <input class="m" inputmode="decimal" placeholder="metre" value="${Number.isFinite(m.m) ? m.m : ''}">
             <button class="sil" aria-label="Sil">×</button>
           </div>`).join('')}
       </div>
@@ -126,7 +126,17 @@ async function taramaEkrani(id) {
     $('#kenarEkle').onclick = async () => { await kaydet(); t.kenarlar.push({ a: 0, b: 1, m: '' }); await db.taramaKaydet(t); taramaEkrani(id); };
   }
   $('#cek').onclick = async () => { await kaydet(); location.hash = `#cekim/${id}`; };
-  $('#aktar').onclick = async () => { await kaydet(); disaAktar(t); };
+  $('#aktar').onclick = async () => {
+    await kaydet();
+    const d = $('#aktar');
+    d.disabled = true;
+    d.textContent = 'ZIP hazırlanıyor…';
+    const dosya = await zipHazirla(t);
+    d.disabled = false;
+    d.textContent = `Paylaş / Kaydet (${(dosya.size / 1e6).toFixed(0)} MB)`;
+    // Safari paylaşımı ancak dokunuşun hemen ardından açar: ikinci dokunuş doğrudan paylaşır.
+    d.onclick = () => paylas(dosya, t.ad);
+  };
   $('#sil').onclick = async () => { if (confirm('Bu tarama ve tüm kareleri silinsin mi?')) { await db.taramaSil(id); location.hash = '#ana'; } };
 }
 
@@ -213,15 +223,23 @@ async function cekimEkrani(id) {
   t.kamera = { genislik: ayar.width, yukseklik: ayar.height, cihaz: navigator.userAgent };
 
   const secici = new KareSecici();
-  const isciVar = t.tur === 'saha' ? await Promise.race([plakaIscisi(), new Promise((r) => setTimeout(() => r(false), 20000))]) : false;
-  if (t.tur === 'saha' && !isciVar) $('#ipucu').textContent += ' (Plaka sayacı yüklenemedi; çekim yine de kaydediliyor.)';
-  if (isciVar) {
-    isci.onmessage = async (e) => {
-      if (e.data.tur !== 'sonuc') return;
-      for (const p of e.data.plakalar) t.gorunum[p.id] = (t.gorunum[p.id] || 0) + 1;
-      await db.taramaKaydet(t);
-      plakaGoster();
-    };
+  // Plaka sayacı arka planda yüklenir; çekim beklemeden başlar.
+  let isciVar = false;
+  if (t.tur === 'saha') {
+    const durum = $('#uyari');
+    durum.textContent = 'Plaka sayacı yükleniyor… çekim başladı.';
+    Promise.race([plakaIscisi(), new Promise((r) => setTimeout(() => r(false), 30000))]).then((hazir) => {
+      if (!akis) return;
+      if (!hazir) { $('#ipucu').textContent += ' (Plaka sayacı yüklenemedi; kareler yine de kaydediliyor.)'; return; }
+      isciVar = true;
+      if (durum.textContent.startsWith('Plaka sayacı')) durum.textContent = '';
+      isci.onmessage = async (e) => {
+        if (e.data.tur !== 'sonuc') return;
+        for (const p of e.data.plakalar) t.gorunum[p.id] = (t.gorunum[p.id] || 0) + 1;
+        await db.taramaKaydet(t);
+        plakaGoster();
+      };
+    });
   }
   const plakaGoster = () => {
     const ids = [...new Set([...beklenen, ...Object.keys(t.gorunum).map(Number)])].filter((p) => p < PLAKA_SAYISI).sort((a, b) => a - b);
@@ -235,7 +253,7 @@ async function cekimEkrani(id) {
   const adim = async () => {
     if (!akis) return;
     const d = secici.degerlendir(video, performance.now());
-    $('#uyari').textContent = d.uyari || '';
+    if (d.uyari || !$('#uyari').textContent.startsWith('Plaka sayacı')) $('#uyari').textContent = d.uyari || '';
     if (d.al) {
       const { blob, genislik, yukseklik } = await kareYakala(video);
       const sira = t.kareSayisi;
@@ -282,7 +300,7 @@ async function jszip() {
   return window.JSZip;
 }
 
-async function disaAktar(t) {
+async function zipHazirla(t) {
   const Zip = await jszip();
   const zip = new Zip();
   const kareler = (await db.kareler(t.id)).sort((a, b) => a.sira - b.sira);
@@ -299,13 +317,16 @@ async function disaAktar(t) {
   zip.file('meta.json', JSON.stringify({ ad: t.ad, tur: t.tur, tarih: new Date(t.olusturma).toISOString(), kamera: t.kamera, kareSayisi: kareler.length, plakaGorunum: t.gorunum }, null, 2));
   const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
   const dosyaAdi = `${t.ad.replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') || 'tarama'}.zip`;
-  const dosya = new File([blob], dosyaAdi, { type: 'application/zip' });
+  return new File([blob], dosyaAdi, { type: 'application/zip' });
+}
+
+async function paylas(dosya, baslik) {
   if (navigator.canShare && navigator.canShare({ files: [dosya] })) {
-    try { await navigator.share({ files: [dosya], title: t.ad }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [dosya], title: baslik }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = dosyaAdi;
+  a.href = URL.createObjectURL(dosya);
+  a.download = dosya.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }

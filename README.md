@@ -10,7 +10,7 @@ Mimari ve algoritma dokümanı: https://claude.ai/artifact/Nc5MXKntGmiJfkw4b6jy1
 
 | Klasör | Ne yapar |
 | --- | --- |
-| `web/` | iPhone Safari'de çalışan çekim uygulaması (PWA). Kamera, otomatik kare seçimi, canlı plaka sayacı, şerit mesafesi girişi, ZIP dışa aktarma. Veriler cihazda (IndexedDB) saklanır. |
+| `web/` | iPhone Safari'de çalışan çekim uygulaması (PWA). Kamera, otomatik kare seçimi (saniyede en fazla 2 kare), canlı plaka sayacı, şerit mesafesi girişi, ZIP dışa aktarma. Veriler cihazda (IndexedDB) saklanır. |
 | `pipeline/` | Python ölçüm hattı: kare seçimi → ArUco tespiti → COLMAP SfM → plaka üçgenleme → ölçek + kontrol → metraj → HTML/JSON rapor. |
 | `baski/` | Yazdırılacak PDF'ler: 8 saha plakası (A4, 16 cm) ve kamera kalibrasyon tahtası. |
 
@@ -39,7 +39,7 @@ Kalibrasyon (bir kez): sitede **Kamera kalibrasyonu çek** ile `baski/kalibrasyo
 python -m alanolcum kalibre kalibrasyon/kareler --cikti kalibrasyon.json
 ```
 
-Kalibrasyonsuz da çalışır (COLMAP kamerayı kendisi tahmin eder); kalibrasyon daha kararlı sonuç verir.
+Kalibrasyonsuz da çalışır (COLMAP kamerayı kendisi tahmin eder). Gerçek iPhone'da hangisinin daha doğru olduğu ilk saha testinde ikisi de çalıştırılarak karşılaştırılacak. Kalibrasyon ve saha çekimi aynı yönde (dikey ya da yatay) yapılmalı; hat farklıysa durur.
 
 ## Testler
 
@@ -50,7 +50,7 @@ python tests/sentetik.py /tmp/s/kareler # bilinen ölçülü sentetik saha üret
 python -m alanolcum olc /tmp/s/kareler /tmp/s/mesafeler.json --cikti /tmp/s/sonuc --kalibrasyon /tmp/s/kalibrasyon.json
 ```
 
-Sentetik saha: 8×6 m dikdörtgen, 5 plaka, 96 kare. Sonuçlar [`docs/test-sonuclari.md`](docs/test-sonuclari.md) dosyasında.
+Sentetik saha: 8×6 m dikdörtgen, 5 plaka, 112 kare. Tüm sonuçlar sentetik; gerçek sahada henüz denenmedi. Sonuçlar [`docs/test-sonuclari.md`](docs/test-sonuclari.md) dosyasında.
 
 ## Web sitesini yayınlama
 

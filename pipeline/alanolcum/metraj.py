@@ -1,4 +1,10 @@
-"""Metraj: sınır noktalarından alan, çevre, kenarlar ve kot farkları."""
+"""Metraj: sınır noktalarından alan, çevre, kenarlar.
+
+Referans düzlem plakaların oturduğu ortalama zemin düzlemidir (yer çekimi değil).
+Eğimli bir bahçede alan, eğimli yüzeyin alanıdır; "kot" değerleri bu düzleme
+göre sapmadır, gerçek yükseklik farkı değildir. Yer çekimine göre kot için
+telefonun hareket sensörü verisi gerekir (sonraki sürüm).
+"""
 
 from __future__ import annotations
 
@@ -25,18 +31,18 @@ def hesapla(sinir: dict[str, np.ndarray], sira: list[str], kenar_kontrolleri: li
         kenarlar.append({
             "a": a,
             "b": b,
-            "yatay_m": yatay,
-            "egik_m": float(np.linalg.norm(d)),
-            "kot_farki_m": float(d[2]),
-            "egim_yuzde": float(d[2] / yatay * 100) if yatay > 0 else 0.0,
+            "duzlemde_m": yatay,
+            "uc_boyutlu_m": float(np.linalg.norm(d)),
+            "duzlemden_sapma_farki_m": float(d[2]),
         })
 
     sonuc = {
         "alan_m2": float(poligon.area),
         "cevre_m": float(poligon.length),
         "kenarlar": kenarlar,
-        "noktalar": {a: {"x": float(p[0]), "y": float(p[1]), "kot_m": float(p[2])} for a, p in sinir.items()},
-        "kot_araligi_m": float(P[:, 2].max() - P[:, 2].min()),
+        "referans": "plaka düzlemi",
+        "noktalar": {a: {"x": float(p[0]), "y": float(p[1]), "duzlemden_sapma_m": float(p[2])} for a, p in sinir.items()},
+        "duzlemden_sapma_araligi_m": float(P[:, 2].max() - P[:, 2].min()),
         "kenar_kontrolleri": [],
         "kenar_kabul": True,
     }

@@ -73,7 +73,7 @@ def test_metraj_dikdortgen():
     m = metraj.hesapla(s, ["A", "B", "C", "D"], [{"a": "A", "b": "B", "m": 8.01}])
     assert abs(m["alan_m2"] - 48) < 1e-9
     assert abs(m["cevre_m"] - 28) < 1e-9
-    assert abs(m["kot_araligi_m"] - 0.4) < 1e-9
+    assert abs(m["duzlemden_sapma_araligi_m"] - 0.4) < 1e-9
     assert m["kenar_kabul"]
 
 
