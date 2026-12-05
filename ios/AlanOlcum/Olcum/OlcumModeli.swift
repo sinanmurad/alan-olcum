@@ -206,12 +206,15 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         let ad = "F\(fotograflar.count + 1)"
         let dosya = "fotograflar/\(ad).jpg"
         let t = frame.camera.transform, k = frame.camera.intrinsics, boyut = frame.camera.imageResolution
+        let kd = [t.columns.0, t.columns.1, t.columns.2, t.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }.map(Double.init)
+        let donus = FotoKamerasi.donusBul(dunya: kd) // telefon nasıl tutulduysa fotoğraf o yönde dik çevrilir
         let foto = OlcumKaydi.KayitliFoto(
             ad: ad, dosya: dosya,
-            kameraDunya: [t.columns.0, t.columns.1, t.columns.2, t.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }.map(Double.init),
+            kameraDunya: kd,
             ic: [k.columns.0, k.columns.1, k.columns.2].flatMap { [$0.x, $0.y, $0.z] }.map(Double.init),
-            genislik: Double(boyut.width), yukseklik: Double(boyut.height))
-        let goruntu = CIImage(cvPixelBuffer: frame.capturedImage).oriented(.right) // dik (portre)
+            genislik: Double(boyut.width), yukseklik: Double(boyut.height), donus: donus)
+        let yon: CGImagePropertyOrientation = donus == 0 ? .up : donus == 180 ? .down : donus == 270 ? .left : .right
+        let goruntu = CIImage(cvPixelBuffer: frame.capturedImage).oriented(yon)
         let hedef = klasor.appendingPathComponent(dosya)
         DispatchQueue.global(qos: .userInitiated).async {
             try? FileManager.default.createDirectory(at: hedef.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -9,24 +9,36 @@ import Foundation
 
 /// Fotoğraf çekildiği andaki kamera. ARKit kuralları:
 /// kamera ekseni x sağ, y yukarı, z geri (kamera −z'ye bakar); iç parametreler ham sensör (yatay) görüntüsüne göredir.
-/// Kaydedilen fotoğraf dik (portre) çevrilmiştir: sensör görüntüsü saat yönünde 90° döndürülür.
+/// Kaydedilen fotoğraf, telefonun tutuluşuna göre dik çevrilir (`donus`, derece, saat yönü):
+///   90 = telefon dik (varsayılan), 0 = yatay (ev tarafı sağda), 180 = yatay ters, 270 = dik ters.
 public struct FotoKamerasi {
     public let dunya: [Double]   // kamera → dünya, sütun düzeninde 16 sayı
     public let ic: [Double]      // sütun düzeninde 9 sayı: fx=[0], fy=[4], cx=[6], cy=[7]
     public let genislik: Double  // sensör görüntüsü (yatay) genişliği, piksel
     public let yukseklik: Double
+    public let donus: Int
 
-    public init(dunya: [Double], ic: [Double], genislik: Double, yukseklik: Double) {
+    public init(dunya: [Double], ic: [Double], genislik: Double, yukseklik: Double, donus: Int = 90) {
         self.dunya = dunya
         self.ic = ic
         self.genislik = genislik
         self.yukseklik = yukseklik
+        self.donus = ((donus % 360) + 360) % 360
     }
 
     var konum: Nokta { Nokta(dunya[12], dunya[13], dunya[14]) }
     var eksenX: Nokta { Nokta(dunya[0], dunya[1], dunya[2]) }
     var eksenY: Nokta { Nokta(dunya[4], dunya[5], dunya[6]) }
     var eksenZ: Nokta { Nokta(dunya[8], dunya[9], dunya[10]) }
+
+    /// Yer çekimine göre fotoğrafın dik görünmesi için gereken dönüş (saat yönü, derece).
+    public static func donusBul(dunya d: [Double]) -> Int {
+        // Aşağı yön (dünya −Y) kamera eksenlerinde; görüntüde u = +x, v = −y yönündedir.
+        let gx = -d[1], gy = -d[5]           // aşağı·x, aşağı·y
+        let du = gx, dv = -gy                 // aşağı yönün görüntüdeki bileşenleri
+        if abs(du) > abs(dv) { return du > 0 ? 90 : 270 } // zemin sağda → saat yönünde 90°
+        return dv > 0 ? 0 : 180
+    }
 
     /// Dünya noktasının dik fotoğraftaki yeri, 0…1 (u sağa, v aşağı). Kameranın arkasındaysa nil.
     public func portreUV(_ p: Nokta) -> (Double, Double)? {
@@ -35,14 +47,25 @@ public struct FotoKamerasi {
         guard z < -0.01 else { return nil }
         let us = self.ic[0] * x / -z + self.ic[6]        // sensör pikseli
         let vs = self.ic[4] * -y / -z + self.ic[7]
-        // saat yönünde 90°: u' = H − v, v' = u
-        return ((yukseklik - vs) / yukseklik, us / genislik)
+        let W = genislik, H = yukseklik
+        switch donus {
+        case 0: return (us / W, vs / H)
+        case 180: return ((W - us) / W, (H - vs) / H)
+        case 270: return (vs / H, (W - us) / W)
+        default: return ((H - vs) / H, us / W)          // 90: u' = H − v, v' = u
+        }
     }
 
     /// Dik fotoğraftaki (0…1) bir noktadan geçen dünya ışını.
     public func isin(portreU u: Double, v: Double) -> (Nokta, Nokta) {
-        let us = v * genislik
-        let vs = yukseklik - u * yukseklik
+        let W = genislik, H = yukseklik
+        let us: Double, vs: Double
+        switch donus {
+        case 0: us = u * W; vs = v * H
+        case 180: us = W - u * W; vs = H - v * H
+        case 270: us = W - v * W; vs = u * H
+        default: us = v * W; vs = H - u * H
+        }
         let x = (us - ic[6]) / ic[0]
         let y = -(vs - ic[7]) / ic[4]
         let yon = birim(eksenX * x + eksenY * y - eksenZ)

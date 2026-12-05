@@ -35,8 +35,9 @@ struct OlcumKaydi: Codable {
         let ic: [Double]
         let genislik: Double
         let yukseklik: Double
+        var donus: Int? = nil   // eski kayıtlarda yok: 90 (dik) sayılır
         var id: String { ad }
-        var kamera: FotoKamerasi { FotoKamerasi(dunya: kameraDunya, ic: ic, genislik: genislik, yukseklik: yukseklik) }
+        var kamera: FotoKamerasi { FotoKamerasi(dunya: kameraDunya, ic: ic, genislik: genislik, yukseklik: yukseklik, donus: donus ?? 90) }
     }
 
     /// ChatGPT'de üretilip yüklenen konsept (konsept/F1.jpg, fotoğrafla aynı boyda ve hizada).

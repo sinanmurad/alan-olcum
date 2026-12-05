@@ -37,6 +37,26 @@ final class SahneTests: XCTestCase {
         XCTAssertEqual(uzunluk(o + d * t - p), 0, accuracy: 1e-9)
     }
 
+    func testDonusVeTersIslemHerYonde() {
+        let k = kamera()
+        XCTAssertEqual(FotoKamerasi.donusBul(dunya: k.dunya), 90) // dik tutuş
+        let p = Nokta(0.7, 0, -2.5)
+        for d in [0, 90, 180, 270] {
+            let kd = FotoKamerasi(dunya: k.dunya, ic: k.ic, genislik: k.genislik, yukseklik: k.yukseklik, donus: d)
+            let (u, v) = kd.portreUV(p)!
+            let (o, yon) = kd.isin(portreU: u, v: v)
+            let t = AlanCekirdek.ic(p - o, yon)
+            XCTAssertEqual(uzunluk(o + yon * t - p), 0, accuracy: 1e-9, "dönüş \(d)")
+        }
+        // Yatay tutuş (ev tarafı sağda): kamera x = sağ, y = yukarı.
+        let a = 30.0 * .pi / 180
+        let z = Nokta(0, sin(a), cos(a)), y = Nokta(0, cos(a), -sin(a)), x = capraz(y, z)
+        XCTAssertEqual(FotoKamerasi.donusBul(dunya: [x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, 0, 1.5, 0, 1]), 0)
+        // Dik ters: x yukarı.
+        let y2 = Nokta(-1, 0, 0), x2 = capraz(y2, z)
+        XCTAssertEqual(FotoKamerasi.donusBul(dunya: [x2.x, x2.y, x2.z, 0, y2.x, y2.y, y2.z, 0, z.x, z.y, z.z, 0, 0, 1.5, 0, 1]), 270)
+    }
+
     func testZeminAgiVeKesisim() {
         let s = [Nokta(0, 0, 0), Nokta(4, 0, 0), Nokta(4, 0, -3), Nokta(0, 0, -3)]
         let ag = ZeminAgi(sinir: s, kotlar: s, hucre: 0.25)
