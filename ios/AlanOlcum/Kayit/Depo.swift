@@ -74,6 +74,20 @@ enum Depo {
         try e.encode(k).write(to: klasor.appendingPathComponent("olcum.json"), options: .atomic)
     }
 
+    static func oku(_ klasor: URL) throws -> OlcumKaydi {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return try d.decode(OlcumKaydi.self, from: Data(contentsOf: klasor.appendingPathComponent("olcum.json")))
+    }
+
+    /// Geçici klasöre dosya yazar (paylaşım için).
+    static func geciciDosya(_ ad: String, _ veri: Data) throws -> URL {
+        let hedef = FileManager.default.temporaryDirectory.appendingPathComponent(ad)
+        try? FileManager.default.removeItem(at: hedef)
+        try veri.write(to: hedef, options: .atomic)
+        return hedef
+    }
+
     static func taramalar() -> [TaramaOzeti] {
         let fm = FileManager.default
         let d = JSONDecoder()

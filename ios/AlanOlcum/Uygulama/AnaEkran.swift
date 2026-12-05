@@ -32,8 +32,15 @@ struct AnaEkran: View {
                 }
                 ForEach(taramalar) { t in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(t.ad).font(.headline)
-                        Text(t.ozet).font(.subheadline).foregroundStyle(.secondary)
+                        NavigationLink {
+                            OlcumDetay(klasor: t.klasor)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(t.ad).font(.headline)
+                                Text(t.ozet).font(.subheadline).foregroundStyle(.secondary)
+                                Text("Plan, PDF/DXF, hafriyat").font(.caption).foregroundStyle(.green)
+                            }
+                        }
                         HStack(spacing: 16) {
                             Button {
                                 paylas(t, tam: false)
