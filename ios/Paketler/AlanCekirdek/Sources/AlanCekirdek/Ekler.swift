@@ -68,6 +68,32 @@ public enum Dolgu {
     public static func doldur(_ p: inout [Float], w: Int, h: Int, kanal k: Int, maske: [Bool]) {
         guard w > 0, h > 0, p.count == w * h * k, maske.count == w * h, maske.contains(true) else { return }
         guard maske.contains(false) else { return }
+        // Yalnız maskenin çevresi işlenir (maske kutusu + bir kutu boyu pay): büyük görüntüde hızlı.
+        var minX = w, minY = h, maxX = -1, maxY = -1
+        for y in 0..<h { for x in 0..<w where maske[y * w + x] {
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+        } }
+        let pay = max(maxX - minX + 1, maxY - minY + 1, 16)
+        let x0 = max(0, minX - pay), x1 = min(w, maxX + 1 + pay), y0 = max(0, minY - pay), y1 = min(h, maxY + 1 + pay)
+        if x1 - x0 < w || y1 - y0 < h {
+            let cw = x1 - x0, ch = y1 - y0
+            var cp = [Float](repeating: 0, count: cw * ch * k), cm = [Bool](repeating: false, count: cw * ch)
+            for y in 0..<ch { for x in 0..<cw {
+                let i = (y + y0) * w + (x + x0), o = y * cw + x
+                cm[o] = maske[i]
+                for j in 0..<k { cp[o * k + j] = p[i * k + j] }
+            } }
+            doldurTam(&cp, w: cw, h: ch, k: k, maske: cm)
+            for y in 0..<ch { for x in 0..<cw where cm[y * cw + x] {
+                let i = (y + y0) * w + (x + x0), o = y * cw + x
+                for j in 0..<k { p[i * k + j] = cp[o * k + j] }
+            } }
+            return
+        }
+        doldurTam(&p, w: w, h: h, k: k, maske: maske)
+    }
+
+    static func doldurTam(_ p: inout [Float], w: Int, h: Int, k: Int, maske: [Bool]) {
         // Seviye 0: önçarpımlı renk + ağırlık
         var renk = [[Float]](), agirlik = [[Float]](), boy = [(Int, Int)]()
         var c = p, a = maske.map { $0 ? Float(0) : 1 }

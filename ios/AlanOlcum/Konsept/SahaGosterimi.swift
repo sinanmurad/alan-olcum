@@ -112,21 +112,35 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         if !yuklenemeyen.isEmpty { durum += "\n" + String(localized: "Model yüklenemedi:") + " " + yuklenemeyen.joined(separator: ", ") }
     }
 
+    private var zeminSurumu = 0
+
+    /// Konsept zeminini kurar. Doku hazırlığı (obje bölgelerinin doldurulması) arka planda yapılır,
+    /// ağlar hazır olunca ana kuyrukta eklenir. Dönüş: kurulacak konsept sayısı.
     @discardableResult
     private func zeminiKur() -> Int {
         zemin.children.removeAll()
         guard let k = kayit, let ag = ZeminKatmani.ag(k) else { return 0 }
-        var parca = 0
-        for kons in k.konseptler ?? [] {
-            guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }),
-                  let ham = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage,
-                  case let img = KonseptTemizleme.temiz(ham, kamera: foto.kamera, objeler: k.objeler ?? []),
-                  let e = try? ZeminKatmani.varlik(ag: ag, kamera: foto.kamera, doku: img, opaklik: Float(opaklik), vCevir: vCevir)
-            else { continue }
-            zemin.addChild(e)
-            parca += 1
+        let isler: [(FotoKamerasi, URL)] = (k.konseptler ?? []).compactMap { kons in
+            guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }) else { return nil }
+            return (foto.kamera, klasor.appendingPathComponent(kons.etkinDosya))
         }
-        return parca
+        let objeListesi = k.objeler ?? [], vC = vCevir, op = Float(opaklik)
+        zeminSurumu += 1
+        let surum = zeminSurumu
+        Task.detached { [weak self] in
+            let dokular: [(FotoKamerasi, CGImage)] = isler.compactMap { kam, url in
+                guard let ham = UIImage(contentsOfFile: url.path)?.cgImage else { return nil }
+                return (kam, KonseptTemizleme.temiz(ham, kamera: kam, objeler: objeListesi))
+            }
+            await MainActor.run {
+                guard let self, surum == self.zeminSurumu else { return }
+                for (kam, img) in dokular {
+                    if let e = try? ZeminKatmani.varlik(ag: ag, kamera: kam, doku: img, opaklik: op, vCevir: vC) { self.zemin.addChild(e) }
+                }
+                self.opaklikUygula()
+            }
+        }
+        return isler.count
     }
 
     // MARK: - Objeleri sahada düzenleme
