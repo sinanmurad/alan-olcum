@@ -65,15 +65,22 @@ enum Kutuphane {
 
     static func oge(_ id: String) -> KutuphaneOgesi? { let i = eskiAdlar[id] ?? id; return ogeler.first { $0.id == i } }
 
-    /// Modeli yükler, istenen boya ölçekler ve döndürür (taban zeminde kalır).
-    static func varlik(_ o: OlcumKaydi.KayitliObje) -> Entity? {
+    /// Modeli yükler, istenen boya ölçekler, tabanını zemine oturtur. Dokunulabilir/sürüklenebilir bir kap içinde döner
+    /// (kap adı = obje kimliği; çarpışma kutusu modelin boyunda).
+    static func varlik(_ o: OlcumKaydi.KayitliObje) -> ModelEntity? {
         guard let e = try? Entity.load(named: eskiAdlar[o.tur] ?? o.tur) else { return nil }
         let sinir = e.visualBounds(relativeTo: nil)
         let h = max(sinir.extents.y, 0.01)
         let olcek = Float(o.boy) / h
         e.scale = SIMD3<Float>(repeating: olcek)
-        e.orientation = simd_quatf(angle: Float(o.aci) * .pi / 180, axis: [0, 1, 0])
-        e.position = SIMD3<Float>(Float(o.x), Float(o.y) - sinir.min.y * olcek, Float(o.z))
-        return e
+        e.position = SIMD3<Float>(-sinir.center.x * olcek, -sinir.min.y * olcek, -sinir.center.z * olcek)
+        let kap = ModelEntity()
+        kap.name = o.id
+        kap.addChild(e)
+        let boyut = sinir.extents * olcek
+        kap.collision = CollisionComponent(shapes: [ShapeResource.generateBox(size: boyut).offsetBy(translation: [0, boyut.y / 2, 0])])
+        kap.orientation = simd_quatf(angle: Float(o.aci) * .pi / 180, axis: [0, 1, 0])
+        kap.position = SIMD3<Float>(Float(o.x), Float(o.y), Float(o.z))
+        return kap
     }
 }

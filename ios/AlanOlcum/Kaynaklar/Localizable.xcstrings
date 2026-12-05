@@ -401,6 +401,16 @@
         }
       }
     },
+    "Ekranın ortasını zemine çevir, sonra tekrar ekle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point the screen centre at the ground, then add again."
+          }
+        }
+      }
+    },
     "Eğrelti": {
       "localizations": {
         "en": {
@@ -1001,6 +1011,16 @@
         }
       }
     },
+    "Model yüklenemedi:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model could not be loaded:"
+          }
+        }
+      }
+    },
     "Nişangâhı tasarımın başlangıç köşesine getir (kırmızı direk buraya oturur).": {
       "localizations": {
         "en": {
@@ -1067,6 +1087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "With Place objects on, tap the base of the tree, pergola… (where it touches the ground) in the concept. Its position is computed from the surveyed terrain."
+          }
+        }
+      }
+    },
+    "Objeye dokun: seç, sürükle, döndür": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap an object: select, drag, rotate"
           }
         }
       }
@@ -1337,6 +1367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Artificial grass"
+          }
+        }
+      }
+    },
+    "Sürükle: taşı · iki parmak: döndür": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag: move · two fingers: rotate"
           }
         }
       }
