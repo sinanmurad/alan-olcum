@@ -54,4 +54,21 @@ final class IyilestirmeTests: XCTestCase {
         XCTAssertEqual(a[0].u, 9.5 / 20, accuracy: 1e-9)
         XCTAssertEqual(a[0].v, 16.0 / 20, accuracy: 1e-9)
     }
+
+    func testGercekOlcumlerdeKosePayiOnerilir() {
+        // Test2 (5 Aralık, iç mekân): uygulama 4.65/4.65/2.10/2.11, şerit 4.70/2.15 → sabit ~5 cm kısa.
+        if case .kosePayi(let d) = OlcekDuzeltme.oneri(olculen: [4.65, 2.10, 4.65, 2.11], serit: [4.70, 2.15, 4.70, 2.15]) {
+            XCTAssertEqual(d, 0.0225, accuracy: 0.005)
+        } else { XCTFail("köşe payı önerilmeliydi") }
+        // Test1: 4.56/2.07/4.56/2.10 → ~6 cm köşe payı.
+        if case .kosePayi(let d) = OlcekDuzeltme.oneri(olculen: [4.56, 2.07, 4.56, 2.10], serit: [4.70, 2.15, 4.70, 2.15]) {
+            XCTAssertEqual(d, 0.0525, accuracy: 0.01)
+        } else { XCTFail("köşe payı önerilmeliydi") }
+        // Gerçek ölçek kayması (%1 kısa, uzun ve kısa kenar orantılı): ölçek önerilir.
+        if case .olcek(let s) = OlcekDuzeltme.oneri(olculen: [19.80, 4.95], serit: [20.0, 5.0]) {
+            XCTAssertEqual(s, 1.0101, accuracy: 0.001)
+        } else { XCTFail("ölçek önerilmeliydi") }
+        // Zaten doğru: öneri yok.
+        XCTAssertEqual(OlcekDuzeltme.oneri(olculen: [4.69, 2.16], serit: [4.70, 2.15]), .yok)
+    }
 }

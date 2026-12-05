@@ -97,6 +97,29 @@ public enum OlcekDuzeltme {
         return Sonuc(katsayi: s, kalanlar: k, uygulanabilir: uygun)
     }
 
+    /// Şerit farkının sebebi: köşe payı mı (her kenar sabit miktar kısa: noktalar köşenin içinden konmuş)
+    /// yoksa ölçek kayması mı (fark kenar boyuyla orantılı)? İkisi aynı belirtiyi verir; hangisi şerit
+    /// ölçülerini daha iyi açıklıyorsa o önerilir. Belirsizse köşe payı tercih edilir: ölçek düzeltmesi
+    /// ölçülmeyen uzun kenarlara da yayılır, yanlışsa büyük hata yapar.
+    public enum Oneri: Equatable {
+        case yok
+        case kosePayi(Double)   // metre (köşelere dik uzaklık); her kenar 2×pay uzar
+        case olcek(Double)
+    }
+
+    public static func oneri(olculen: [Double], serit: [Double]) -> Oneri {
+        guard olculen.count == serit.count, olculen.count >= enAzKenar else { return .yok }
+        let farklar = zip(serit, olculen).map { $0 - $1 }
+        let pay = farklar.reduce(0, +) / Double(farklar.count) / 2
+        let payKalan = farklar.map { abs($0 - 2 * pay) }.max() ?? 0
+        guard let o = hesapla(olculen: olculen, serit: serit) else { return .yok }
+        let olcekKalan = o.kalanlar.map(abs).max() ?? 0
+        if farklar.allSatisfy({ abs($0) <= Dogrulama.iyiSinir }) { return .yok } // zaten 3 cm içinde
+        if payKalan <= enFazlaKalan, pay > 0.005, payKalan <= olcekKalan + 0.005 { return .kosePayi(pay) }
+        if o.uygulanabilir { return .olcek(o.katsayi) }
+        return .yok
+    }
+
     /// Noktayı `merkez` etrafında ölçekler.
     public static func uygula(_ p: Nokta, merkez: Nokta, katsayi: Double) -> Nokta { merkez + (p - merkez) * katsayi }
 }

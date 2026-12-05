@@ -65,8 +65,9 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         guard let k = try? Depo.oku(klasor) else { durum = String(localized: "Ölçüm okunamadı."); return }
         kayit = k
         let parca = zeminiKur()
+        var yuklenemeyen: [String] = []
         for o in k.objeler ?? [] {
-            if let e = Kutuphane.varlik(o) { objeler.addChild(e) }
+            if let e = Kutuphane.varlik(o) { objeler.addChild(e) } else { yuklenemeyen.append(Kutuphane.oge(o.tur)?.ad ?? o.tur) }
         }
         hazir = true
         if parca == 0 && (k.objeler ?? []).isEmpty {
@@ -74,6 +75,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         } else {
             durum = String(localized: "Saha tanındı. Etrafta dolaşabilirsin.")
         }
+        if !yuklenemeyen.isEmpty { durum += "\n" + String(localized: "Model yüklenemedi:") + " " + yuklenemeyen.joined(separator: ", ") }
     }
 
     @discardableResult

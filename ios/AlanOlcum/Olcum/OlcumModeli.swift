@@ -127,10 +127,15 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         return k
     }
 
-    /// Girilen şerit ölçülerinden ölçek düzeltmesi önerisi (ham, düzeltmesiz kenarlarla hesaplanır).
-    var olcekOnerisi: OlcekDuzeltme.Sonuc? {
-        let girilen = kenarlar.compactMap { k in seritOlculeri[k.id].map { (k.yatay / olcekKatsayisi, $0) } }
-        return OlcekDuzeltme.hesapla(olculen: girilen.map(\.0), serit: girilen.map(\.1))
+    /// Girilen şerit ölçülerinden öneri: köşe payı mı, ölçek düzeltmesi mi (ham, düzeltmesiz kenarlarla).
+    var duzeltmeOnerisi: OlcekDuzeltme.Oneri {
+        let p = noktalarCift
+        func ham(_ k: Kenar) -> Double {
+            let a = p[k.id], b = p[(k.id + 1) % p.count]
+            return Olcum.yatayMesafe(a, b)
+        }
+        let girilen = kenarlar.compactMap { k in seritOlculeri[k.id].map { (ham(k), $0) } }
+        return OlcekDuzeltme.oneri(olculen: girilen.map(\.0), serit: girilen.map(\.1))
     }
 
     func dogrulama(_ k: Kenar) -> Dogrulama? {

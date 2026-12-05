@@ -187,27 +187,34 @@ struct DogrulamaSayfasi: View {
     var body: some View {
         NavigationStack {
             List {
-                if let o = m.olcekOnerisi, m.seritOlculeri.count >= OlcekDuzeltme.enAzKenar {
+                if m.seritOlculeri.count >= OlcekDuzeltme.enAzKenar {
                     Section {
-                        if o.uygulanabilir {
-                            Text(String(format: "Şerit ölçüleri telefonun %+.2f%% ölçek kaydığını gösteriyor. Düzeltme sonrası tüm kenarlar 3 cm içinde.", (o.katsayi - 1) * 100))
-                            if m.olcekKatsayisi == 1 {
-                                Button("Ölçek düzeltmesini uygula") { m.olcekKatsayisi = o.katsayi }
+                        switch m.duzeltmeOnerisi {
+                        case .kosePayi(let d):
+                            Text(String(format: "Her kenar yaklaşık %.0f cm kısa: noktalar köşelerin içinden konmuş. Köşe payı %.0f cm önerilir.", d * 200, d * 100))
+                            Button("Köşe payını uygula") { m.kosePayi = (d * 100).rounded() / 100; m.olcekKatsayisi = 1 }
+                        case .olcek(let k):
+                            Text(String(format: "Fark kenar boyuyla orantılı: telefonun ölçeği %+.2f%% kaymış. Düzeltme sonrası tüm kenarlar 3 cm içinde.", (k - 1) * 100))
+                            Button("Ölçek düzeltmesini uygula") { m.olcekKatsayisi = k; m.kosePayi = 0 }
+                        case .yok:
+                            if m.olcekKatsayisi != 1 || m.kosePayi != 0 {
+                                Text("Düzeltme uygulandı.").foregroundStyle(.secondary)
                             } else {
-                                Button("Düzeltmeyi kaldır", role: .destructive) { m.olcekKatsayisi = 1 }
+                                Text("Ölçüler şeritle uyumlu ya da fark tek bir kenarda: \"Tekrar ölç\" görünen kenarın köşelerini yeniden işaretle.")
+                                    .foregroundStyle(.secondary)
                             }
-                        } else if m.olcekKatsayisi == 1 {
-                            Text("Fark tek tip bir ölçek kayması değil: \"Tekrar ölç\" görünen kenarın köşelerini yeniden işaretle.")
-                                .foregroundStyle(.secondary)
                         }
-                    } header: { Text("Ölçek düzeltmesi") }
+                        if m.olcekKatsayisi != 1 {
+                            Button("Ölçek düzeltmesini kaldır", role: .destructive) { m.olcekKatsayisi = 1 }
+                        }
+                    } header: { Text("Düzeltme önerisi") }
                 }
                 Section {
                     Stepper(value: Binding(get: { m.kosePayi * 100 }, set: { m.kosePayi = $0 / 100 }), in: 0...50, step: 1) {
                         HStack { Text("Köşe payı"); Spacer(); Text("\(Int((m.kosePayi * 100).rounded())) cm").monospacedDigit().foregroundStyle(.secondary) }
                     }
                 } footer: {
-                    Text("Köşeye ulaşamayıp noktaları içeriden işaretlediysen o mesafeyi yaz; kenarlar her yönde o kadar dışa alınır.")
+                    Text("Köşeye ulaşamayıp noktaları içeriden koyduysan, noktanın iki duvara olan dik uzaklığını yaz (geri durduğun mesafe değil). Her kenar bu payın iki katı kadar uzar.")
                 }
                 Section {
                     ForEach(m.kenarlar) { k in

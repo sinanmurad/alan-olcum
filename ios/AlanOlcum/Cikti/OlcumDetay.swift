@@ -99,7 +99,7 @@ struct OlcumDetay: View {
                         HStack { Text("Köşe payı"); Spacer(); Text("\(Int(((kayit?.kosePayi ?? 0) * 100).rounded())) cm").monospacedDigit().foregroundStyle(.secondary) }
                     }
                 } footer: {
-                    Text("Köşeye ulaşamayıp noktaları içeriden işaretlediysen o mesafeyi yaz; sınır her yönde o kadar dışa alınır.")
+                    Text("Köşeye ulaşamayıp noktaları içeriden koyduysan, noktanın iki duvara olan dik uzaklığını yaz (geri durduğun mesafe değil). Her kenar bu payın iki katı kadar uzar.")
                 }
                 if k.projeTuru == .bahce { hafriyatBolumu(p) }
                 Section("Dışa aktar") {
