@@ -3,13 +3,12 @@ import XCTest
 
 final class SahneTests: XCTestCase {
     /// 1.5 m yükseklikte, dik tutulmuş, −z yönüne (ileri) ve 30° aşağı bakan kamera.
-    /// Sensör yatay: ARKit'te telefon dik tutulunca kamera x ekseni dünyada aşağıyı, y ekseni sola bakar.
+    /// Sensör yatay (ev tuşu sağda) tanımlı; telefon dik tutulunca (90° saat yönü) kamera x ekseni aşağıyı, y ekseni sağı gösterir.
     private func kamera() -> FotoKamerasi {
         let a = 30.0 * .pi / 180
         let ileri = Nokta(0, -sin(a), -cos(a))       // bakış yönü
         let zEks = -ileri                              // kamera z geri
-        let solYon = Nokta(-1, 0, 0)
-        let yEks = solYon                              // dik tutuşta sensör y → sol
+        let yEks = Nokta(1, 0, 0)                      // dik tutuşta sensör y → sağ
         let xEks = capraz(yEks, zEks)                  // x = y × z (sağ el)
         let c = Nokta(0, 1.5, 0)
         return FotoKamerasi(dunya: [xEks.x, xEks.y, xEks.z, 0, yEks.x, yEks.y, yEks.z, 0, zEks.x, zEks.y, zEks.z, 0, c.x, c.y, c.z, 1],
