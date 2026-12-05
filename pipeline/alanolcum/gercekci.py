@@ -43,6 +43,14 @@ KAYNAKLAR = [
     ("ph_agac", "helaproject0-del/hela-engine", "d551170041af9d922c143cda21703a7feeaa43ec", "assets/models/polyhaven/island_tree_01", "island_tree_01_1k.gltf"),
     ("ph_agac", "ElerosVecchio/OptimizationWorkshop", "95d77973bed46af3fb18b8c372155dcdbde592cc", "resources/tree", "island_tree_01_1k.gltf"),
 ]
+# Aynalardaki yaprak dokuları JPEG (saydamlık kaybolmuş). Poly Haven'ın kendi saydamlık haritası
+# (aynı UV; CC0) ayrı depolardan alınır: doku adı → (depo, commit, yol). RGBA ise alfa kanalı, gri ise kendisi.
+ALFA = {
+    "island_tree_01_leaves_diff_1k": ("liminmsn/godot_lssgp", "06b0b17d70e892b9811bef8b1d266efd032b00d0", "assets/mode/texture/1K/shu/textures/island_tree_01_leaves_diff_1k.png"),
+    "fern_02_diff_1k": ("jackhumphries/neon-paws", "447f8e1a93ce84765d915a5bf421e001c25d6038", "assets/props/fern_02/textures/fern_02_alpha_1k.png"),
+    "potted_plant_01_leaves_diff_1k": ("0horane/balls", "3214137762aeeb3c89b5b80271888e063c077c14", "figuras/escenario/planta/potted_plant_01_leaves_alpha_1k.png"),
+    "tree_small_02_leaves_diff_1k": ("WilliamHeikkila/RTS-II", "2f14ffdb2d649f82bafb37c8a6639a9688067841", "Imports/Tree_tree_small_02_leaves_diff_1k-tree_small_02_leaves_alpha_1k.png"),
+}
 EN_FAZLA_BIN = 120 * 1024 * 1024
 EN_FAZLA_UCGEN = 40_000   # parça başına; fazlası sadeleştirilir (telefonda akıcı AR)
 DOKU = 512
@@ -81,6 +89,36 @@ def erisim(g, tampon, i):
     if a.get("normalized") and tip != np.float32:
         d = d.astype(np.float32) / np.iinfo(tip).max
     return d
+
+
+def alfa_ekle(renk: Image.Image, maske_veri: bytes) -> Image.Image:
+    """JPEG renk dokusuna ayrı saydamlık haritasını ekler."""
+    m = Image.open(io.BytesIO(maske_veri))
+    if m.mode in ("RGBA", "LA"):
+        a = np.asarray(m.convert("RGBA"))[..., 3].astype(np.float64)
+    else:
+        a = np.asarray(m).astype(np.float64)
+        if a.ndim == 3:
+            a = a[..., 0]
+        a = a / max(a.max(), 1) * 255   # 16 bit gri haritalar dahil
+    am = Image.fromarray(a.clip(0, 255).astype(np.uint8), "L").resize(renk.size, Image.BILINEAR)
+    sonuc = renk.convert("RGB").convert("RGBA")
+    sonuc.putalpha(am)
+    return sonuc
+
+
+def renk_tasir(im: Image.Image) -> Image.Image:
+    """Saydam piksellerin RGB'sini en yakın opak pikselin rengiyle doldurur (alfa aynı kalır).
+    Aksi halde saydam kısımlar siyah/koyu olduğu için küçültmede yaprak kenarları kararır."""
+    from scipy.ndimage import distance_transform_edt
+    a = np.asarray(im)
+    opak = a[..., 3] >= 128
+    if opak.all() or not opak.any():
+        return im
+    _, (iy, ix) = distance_transform_edt(~opak, return_indices=True)
+    b = a.copy()
+    b[..., :3] = a[iy, ix, :3]
+    return Image.fromarray(b, "RGBA")
 
 
 def matris(dugum):
@@ -132,8 +170,13 @@ def donustur(kimlik, depo, commit, klasor, gltf_adi, cikti: Path, onbellek: Path
                 img = g["images"][g["textures"][pbr["baseColorTexture"]["index"]]["source"]]
                 ham = indir(depo, commit, f"{klasor}/{img['uri']}", onbellek)
                 im = Image.open(io.BytesIO(ham))
+                kok_ad = Path(img["uri"]).stem
+                if m.get("alphaMode") in ("MASK", "BLEND") and im.mode not in ("RGBA", "LA") and kok_ad in ALFA:
+                    im = alfa_ekle(im, indir(*ALFA[kok_ad][:2], ALFA[kok_ad][2], onbellek))
                 alfa = im.mode in ("RGBA", "LA") and m.get("alphaMode") in ("MASK", "BLEND")
                 im = im.convert("RGBA" if alfa else "RGB")
+                if alfa:
+                    im = renk_tasir(im)  # saydam piksellere komşu yaprak rengi: küçültünce kenar kararmaz
                 im.thumbnail((DOKU, DOKU))
                 ad = f"{kimlik}_m{mi}.{'png' if alfa else 'jpg'}"
                 im.save(gecici / ad, quality=88) if not alfa else im.save(gecici / ad)
