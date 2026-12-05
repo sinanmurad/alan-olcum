@@ -60,10 +60,11 @@ final class IyilestirmeTests: XCTestCase {
         if case .kosePayi(let d) = OlcekDuzeltme.oneri(olculen: [4.65, 2.10, 4.65, 2.11], serit: [4.70, 2.15, 4.70, 2.15]) {
             XCTAssertEqual(d, 0.0225, accuracy: 0.005)
         } else { XCTFail("köşe payı önerilmeliydi") }
-        // Test1: 4.56/2.07/4.56/2.10 → ~6 cm köşe payı.
-        if case .kosePayi(let d) = OlcekDuzeltme.oneri(olculen: [4.56, 2.07, 4.56, 2.10], serit: [4.70, 2.15, 4.70, 2.15]) {
-            XCTAssertEqual(d, 0.0525, accuracy: 0.01)
-        } else { XCTFail("köşe payı önerilmeliydi") }
+        // Test1: 4.56/2.07/4.56/2.10 — kenarlar farklı miktarda kısa (14 ve 5–8 cm): tek tip değil.
+        // Ölçek düzeltmesi KESİNLİKLE önerilmemeli (uzun kenarlara yanlış yayılır).
+        if case .olcek = OlcekDuzeltme.oneri(olculen: [4.56, 2.07, 4.56, 2.10], serit: [4.70, 2.15, 4.70, 2.15]) {
+            XCTFail("ölçek önerilmemeli")
+        }
         // Gerçek ölçek kayması (%1 kısa, uzun ve kısa kenar orantılı): ölçek önerilir.
         if case .olcek(let s) = OlcekDuzeltme.oneri(olculen: [19.80, 4.95], serit: [20.0, 5.0]) {
             XCTAssertEqual(s, 1.0101, accuracy: 0.001)
