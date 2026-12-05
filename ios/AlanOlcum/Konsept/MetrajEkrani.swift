@@ -11,7 +11,12 @@ struct MetrajEkrani: View {
     static let malzemeler = [String(localized: "Çim"), String(localized: "Taş / döşeme"), String(localized: "Çakıl"),
                              String(localized: "Ahşap deck"), String(localized: "Su / havuz"), String(localized: "Bitki tarhı"),
                              String(localized: "Toprak"), String(localized: "Beton"), String(localized: "Yok say")]
+    /// Kış bahçesi / teras / balkon malzemeleri (aynı sıra anlamı: 0 yeşil, 1 gri döşeme, 2 taneli, 3 ahşap, 4 su, 5 bitki, 6 tekstil, 7 açık zemin).
+    static let kisMalzemeler = [String(localized: "Suni çim"), String(localized: "Seramik / karo"), String(localized: "Çakıl / dekoratif taş"),
+                                String(localized: "Ahşap deck"), String(localized: "Su öğesi"), String(localized: "Bitki / saksı alanı"),
+                                String(localized: "Halı / kilim"), String(localized: "Mermer / açık zemin"), String(localized: "Yok say")]
     static var yokSay: String { malzemeler.last! }
+    private var liste: [String] { kayit?.projeTuru == .kisBahcesi ? Self.kisMalzemeler : Self.malzemeler }
 
     @State private var kayit: OlcumKaydi?
     @State private var merkezler: [Kumeleme.Renk] = []
@@ -38,7 +43,7 @@ struct MetrajEkrani: View {
                                 .fill(Color(red: merkezler[i].x, green: merkezler[i].y, blue: merkezler[i].z))
                                 .frame(width: 36, height: 28)
                             Picker("", selection: Binding(get: { adlar[i] }, set: { adlar[i] = $0; kaydet() })) {
-                                ForEach(Self.malzemeler, id: \.self) { Text($0).tag($0) }
+                                ForEach(liste, id: \.self) { Text($0).tag($0) }
                             }
                             .labelsHidden()
                             Spacer()
@@ -128,20 +133,21 @@ struct MetrajEkrani: View {
         olcekKatsayisi = olcek
         merkezler = sonuc.0
         etiketler = sonuc.1
-        adlar = kons.kumeAdlari?.count == merkezler.count ? kons.kumeAdlari! : merkezler.map(Self.tahmin)
+        let l = k.projeTuru == .kisBahcesi ? Self.kisMalzemeler : Self.malzemeler
+        adlar = kons.kumeAdlari?.count == merkezler.count ? kons.kumeAdlari! : merkezler.map { l[Self.tahminSirasi($0)] }
         if merkezler.isEmpty { hata = String(localized: "Ölçülen alan bu fotoğrafta görünmüyor.") }
         kaydet()
     }
 
-    /// İlk tahmin: rengin tonuna göre (kullanıcı düzeltir).
-    static func tahmin(_ r: Kumeleme.Renk) -> String {
+    /// İlk tahmin: rengin tonuna göre malzeme sırası (kullanıcı düzeltir).
+    static func tahminSirasi(_ r: Kumeleme.Renk) -> Int {
         let (R, G, B) = (r.x, r.y, r.z)
-        if G > R * 1.12 && G > B * 1.12 { return malzemeler[0] }                 // yeşil → çim
-        if B > R * 1.15 && B > G * 1.0 { return malzemeler[4] }                  // mavi → su
-        if R > G * 1.15 && G > B * 1.1 { return malzemeler[3] }                  // kahve/turuncu → ahşap
+        if G > R * 1.12 && G > B * 1.12 { return 0 }                 // yeşil → çim
+        if B > R * 1.15 && B > G * 1.0 { return 4 }                  // mavi → su
+        if R > G * 1.15 && G > B * 1.1 { return 3 }                  // kahve/turuncu → ahşap
         let parlak = (R + G + B) / 3
-        if abs(R - G) < 0.06 && abs(G - B) < 0.08 { return parlak > 0.55 ? malzemeler[7] : malzemeler[1] } // gri
-        return malzemeler[2]
+        if abs(R - G) < 0.06 && abs(G - B) < 0.08 { return parlak > 0.55 ? 7 : 1 } // gri
+        return 2
     }
 
     private func kaydet() {

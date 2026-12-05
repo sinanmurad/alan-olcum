@@ -1,5 +1,8 @@
 """Yüksek objeler kütüphanesi (sistem tarifi, Saha 2 / 10): ağaç, çalı, pergola, mobilya, aydınlatma.
 
+Not: gerçekçi (fotogrametrik, CC0) modeller gercekci.py ile Poly Haven'dan gelir; burada yalnız
+onların karşılığı olmayan türler kalır (zeytin, palmiye, mazı, çalı, lavanta, pergola, şezlong, bolar).
+
 Her model: birim metre, Y yukarı, tabanı orijinde (zemine oturur), gerçek boyunda.
 Uygulama modeli kullanıcının verdiği boya göre ölçekler. Bu ilk set şematik ama ölçek ve oranları gerçek;
 ileride aynı dosya adlarıyla gerçekçi (fotogrametri / CC0) modeller konunca kod değişmeden yerine geçer.
@@ -135,17 +138,13 @@ def saksi(s):
 
 MODELLER = {
     "zeytin": zeytin,
-    "yaprakli_agac": yaprakli_agac,
     "palmiye": palmiye,
     "mazi": mazi,
     "cali": cali,
     "lavanta": lavanta,
     "pergola": pergola,
     "sezlong": sezlong,
-    "bank": bank,
-    "aydinlatma_direk": aydinlatma_direk,
     "aydinlatma_bolar": aydinlatma_bolar,
-    "saksi": saksi,
 }
 
 

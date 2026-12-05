@@ -93,6 +93,10 @@ struct OlcumKaydi: Codable {
     var otoKotlar: [[Double]]? = nil
     /// Şeritle ölçek düzeltmesi (1 = yok). Ham koordinatlar değişmez; plan, metraj ve hafriyatta uygulanır.
     var olcekKatsayisi: Double? = nil
+    /// Proje türü: "bahce" (varsayılan) ya da "kisBahcesi" (kış bahçesi, teras, balkon).
+    var proje: String? = nil
+    /// Köşe payı (m): köşeler bu kadar içeriden işaretlendi; sınır çıktılarda dışa kaydırılır.
+    var kosePayi: Double? = nil
     var koordinat = "ARKit dünya: metre, Y yukarı"
 }
 
@@ -191,5 +195,28 @@ enum Depo {
         if let e = koordinasyonHatasi ?? hata { throw e }
         guard let s = sonuc else { throw CocoaError(.fileWriteUnknown) }
         return s
+    }
+}
+
+enum ProjeTuru: String, CaseIterable, Identifiable {
+    case bahce
+    case kisBahcesi
+    var id: String { rawValue }
+    var ad: String {
+        switch self {
+        case .bahce: return String(localized: "Bahçe")
+        case .kisBahcesi: return String(localized: "Kış bahçesi / teras / balkon")
+        }
+    }
+}
+
+extension OlcumKaydi {
+    var projeTuru: ProjeTuru { ProjeTuru(rawValue: proje ?? "") ?? .bahce }
+
+    /// Sınır köşeleri (dünya), köşe payı uygulanmış. Plan, metraj ve sahada gösterim bunu kullanır.
+    var sinir: [Nokta] {
+        let p = noktalar.map { Nokta($0.x, $0.y, $0.z) }
+        guard kapali, let pay = kosePayi, pay != 0 else { return p }
+        return Olcum.disaKaydir(p, pay: pay)
     }
 }

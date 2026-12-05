@@ -10,9 +10,15 @@ struct AnaEkran: View {
         List {
             Section {
                 NavigationLink {
-                    OlcumEkrani()
+                    OlcumEkrani(proje: .bahce)
                 } label: {
-                    Label("Yeni ölçüm", systemImage: "ruler")
+                    Label("Yeni bahçe ölçümü", systemImage: "tree")
+                        .font(.headline)
+                }
+                NavigationLink {
+                    OlcumEkrani(proje: .kisBahcesi)
+                } label: {
+                    Label("Yeni kış bahçesi / teras / balkon", systemImage: "sun.horizon")
                         .font(.headline)
                 }
             } footer: {

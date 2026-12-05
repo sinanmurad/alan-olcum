@@ -8,7 +8,7 @@ enum ZeminKatmani {
     /// Kayıttaki sınır + kot noktalarından zemin ağı (dünya koordinatı).
     static func ag(_ k: OlcumKaydi, hucre: Double = 0.25) -> ZeminAgi? {
         guard k.kapali, k.noktalar.count >= 3 else { return nil }
-        let sinir = k.noktalar.map { Nokta($0.x, $0.y, $0.z) }
+        let sinir = k.sinir
         let kotlar = sinir + (k.kotNoktalari ?? []).map { Nokta($0.x, $0.y, $0.z) } + (k.otoKotlar ?? []).map { Nokta($0[0], $0[1], $0[2]) }
         return ZeminAgi(sinir: sinir, kotlar: kotlar, hucre: hucre)
     }

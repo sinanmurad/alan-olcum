@@ -67,6 +67,26 @@ public enum Olcum {
         return t
     }
 
+    /// Köşe payı: noktalar köşenin `pay` kadar içinden işaretlendiyse sınırı yatayda o kadar dışa kaydırır
+    /// (her kenar kendine paralel `pay` kadar dışarı; köşeler iki kenarın kesişimi). Kotlar aynı kalır.
+    public static func disaKaydir(_ p: [Nokta], pay: Double) -> [Nokta] {
+        guard p.count >= 3, pay != 0 else { return p }
+        var a = 0.0
+        for i in 0..<p.count { let q = p[(i + 1) % p.count]; a += p[i].x * q.z - q.x * p[i].z }
+        let yon = a >= 0 ? 1.0 : -1.0
+        func normal(_ u: Nokta, _ v: Nokta) -> (Double, Double) {
+            let dx = v.x - u.x, dz = v.z - u.z, l = max((dx * dx + dz * dz).squareRoot(), 1e-9)
+            return (yon * dz / l, -yon * dx / l)
+        }
+        return (0..<p.count).map { i in
+            let onceki = p[(i + p.count - 1) % p.count], v = p[i], sonraki = p[(i + 1) % p.count]
+            let n1 = normal(onceki, v), n2 = normal(v, sonraki)
+            let k = 1 + n1.0 * n2.0 + n1.1 * n2.1
+            guard k > 0.1 else { return Nokta(v.x + pay * n2.0, v.y, v.z + pay * n2.1) } // çok sivri köşe
+            return Nokta(v.x + pay * (n1.0 + n2.0) / k, v.y, v.z + pay * (n1.1 + n2.1) / k)
+        }
+    }
+
     /// En yüksek ve en alçak nokta arası fark (metre).
     public static func kotFarki(_ p: [Nokta]) -> Double {
         guard let en = p.map(\.y).max(), let az = p.map(\.y).min() else { return 0 }

@@ -78,4 +78,14 @@ final class OlcumTests: XCTestCase {
         XCTAssertEqual(Dogrulama(olculen: 4.66, serit: 4.70), .sinirda(fark: 4.66 - 4.70))
         XCTAssertEqual(Dogrulama(olculen: 4.46, serit: 4.70), .asildi(fark: 4.46 - 4.70))
     }
+
+    func testKosePayi() {
+        // 4.50 × 1.95 m içeriden işaretlenmiş, köşe payı 10 cm → 4.70 × 2.15.
+        for sira in [[Nokta(0, 0, 0), Nokta(4.5, 0, 0), Nokta(4.5, 0, -1.95), Nokta(0, 0, -1.95)],
+                     [Nokta(0, 0, 0), Nokta(0, 0, -1.95), Nokta(4.5, 0, -1.95), Nokta(4.5, 0, 0)]] {
+            let d = Olcum.disaKaydir(sira, pay: 0.10)
+            XCTAssertEqual(Olcum.yatayCevre(d, kapali: true), 2 * (4.70 + 2.15), accuracy: 1e-9)
+            XCTAssertEqual(Olcum.yatayAlan(d), 4.70 * 2.15, accuracy: 1e-9)
+        }
+    }
 }

@@ -2,6 +2,7 @@ import AlanCekirdek
 import SwiftUI
 
 struct OlcumEkrani: View {
+    var proje: ProjeTuru = .bahce
     @StateObject private var m = OlcumModeli()
     @Environment(\.dismiss) private var kapatEkran
     @State private var adSoruluyor = false
@@ -38,7 +39,7 @@ struct OlcumEkrani: View {
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { m.baslat() }
+        .onAppear { m.proje = proje; m.baslat() }
         .onDisappear { m.durdur() }
         .sheet(isPresented: $dogrulamaAcik) { DogrulamaSayfasi(m: m) }
         .alert("Ölçümü kaydet", isPresented: $adSoruluyor) {
@@ -200,6 +201,13 @@ struct DogrulamaSayfasi: View {
                                 .foregroundStyle(.secondary)
                         }
                     } header: { Text("Ölçek düzeltmesi") }
+                }
+                Section {
+                    Stepper(value: Binding(get: { m.kosePayi * 100 }, set: { m.kosePayi = $0 / 100 }), in: 0...50, step: 1) {
+                        HStack { Text("Köşe payı"); Spacer(); Text("\(Int((m.kosePayi * 100).rounded())) cm").monospacedDigit().foregroundStyle(.secondary) }
+                    }
+                } footer: {
+                    Text("Köşeye ulaşamayıp noktaları içeriden işaretlediysen o mesafeyi yaz; kenarlar her yönde o kadar dışa alınır.")
                 }
                 Section {
                     ForEach(m.kenarlar) { k in

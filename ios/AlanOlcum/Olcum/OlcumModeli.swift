@@ -52,6 +52,9 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var bulutSayisi = 0
     /// Şeritle ölçek düzeltmesi; ham koordinatlara dokunmaz, çıktılarda uygulanır.
     @Published var olcekKatsayisi: Double = 1
+    /// Köşe payı (m): noktalar köşenin bu kadar içinden konduysa sınır dışa kaydırılır.
+    @Published var kosePayi: Double = 0
+    var proje: ProjeTuru = .bahce
 
     // Otomatik kot için zemin noktası bulutu: 5 cm'lik vokseller (her vokselde ilk nokta).
     private var bulut = [Int64: SIMD3<Float>]()
@@ -101,8 +104,10 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     private var zeminY: Float? { noktalar.first?.y }
 
     var noktalarCift: [Nokta] { noktalar.map(nokta) }
-    var yatayCevre: Double { Olcum.yatayCevre(noktalarCift, kapali: kapali) }
-    var yatayAlan: Double? { kapali ? Olcum.yatayAlan(noktalarCift) : nil }
+    /// Köşe payı uygulanmış sınır (kapalıysa).
+    var sinirCift: [Nokta] { kapali && kosePayi != 0 ? Olcum.disaKaydir(noktalarCift, pay: kosePayi) : noktalarCift }
+    var yatayCevre: Double { Olcum.yatayCevre(sinirCift, kapali: kapali) * olcekKatsayisi }
+    var yatayAlan: Double? { kapali ? Olcum.yatayAlan(sinirCift) * olcekKatsayisi * olcekKatsayisi : nil }
     var yuzeyAlan: Double? { kapali ? Olcum.alan(noktalarCift) : nil }
 
     /// Kot aralığı (en düşük, en yüksek) — sınır ve kot noktalarının hepsi.
@@ -114,7 +119,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     var kenarlar: [Kenar] {
-        let p = noktalarCift
+        let p = sinirCift
         guard p.count >= 2 else { return [] }
         var k: [Kenar] = []
         for i in 1..<p.count { k.append(Kenar(id: i - 1, ad: "P\(i)–P\(i + 1)", yatay: Olcum.yatayMesafe(p[i - 1], p[i]) * olcekKatsayisi)) }
@@ -251,7 +256,9 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
             },
             fotograflar: fotograflar,
             otoKotlar: taslak ? nil : otomatikKotlar().map { [$0.x, $0.y, $0.z] },
-            olcekKatsayisi: olcekKatsayisi == 1 ? nil : olcekKatsayisi
+            olcekKatsayisi: olcekKatsayisi == 1 ? nil : olcekKatsayisi,
+            proje: proje.rawValue,
+            kosePayi: kosePayi == 0 ? nil : kosePayi
         )
         try Depo.kaydet(kayit, klasor: klasor)
         return klasor

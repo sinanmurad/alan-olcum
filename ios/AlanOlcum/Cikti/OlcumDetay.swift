@@ -6,7 +6,7 @@ extension OlcumKaydi {
     /// Kaydı kuşbakışı plana çevirir.
     var plan: Plan {
         func n(_ k: KayitliNokta) -> Nokta { Nokta(k.x, k.y, k.z) }
-        return Plan(sinir: noktalar.map { ($0.ad, n($0)) },
+        return Plan(sinir: zip(noktalar, sinir).map { ($0.ad, $1) },
                     kotNoktalari: (kotNoktalari ?? []).map { ($0.ad, n($0)) },
                     sifir: sifir.map(n),
                     kapali: kapali,
@@ -94,7 +94,14 @@ struct OlcumDetay: View {
                 } footer: {
                     Text("Fotoğrafı ChatGPT'ye gönder, ürettiğin konsepti geri yükle. \"Sahada göster\" ile konsept ve objeler gerçek yerlerine oturur; ölçümü yaptığın yerden başla.")
                 }
-                hafriyatBolumu(p)
+                Section {
+                    Stepper(value: Binding(get: { (kayit?.kosePayi ?? 0) * 100 }, set: { kosePayiAyarla($0 / 100) }), in: 0...50, step: 1) {
+                        HStack { Text("Köşe payı"); Spacer(); Text("\(Int(((kayit?.kosePayi ?? 0) * 100).rounded())) cm").monospacedDigit().foregroundStyle(.secondary) }
+                    }
+                } footer: {
+                    Text("Köşeye ulaşamayıp noktaları içeriden işaretlediysen o mesafeyi yaz; sınır her yönde o kadar dışa alınır.")
+                }
+                if k.projeTuru == .bahce { hafriyatBolumu(p) }
                 Section("Dışa aktar") {
                     Button { pdfPaylas(k) } label: { Label("Kotlu plan (PDF)", systemImage: "doc.richtext") }
                     Button { dxfPaylas(k) } label: { Label("Kotlu plan (DXF, AutoCAD)", systemImage: "square.and.pencil") }
@@ -103,7 +110,7 @@ struct OlcumDetay: View {
                 Text("Ölçüm okunamadı.").foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(kayit?.ad ?? "Ölçüm")
+        .navigationTitle(kayit?.ad ?? String(localized: "Ölçüm"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { kayit = try? Depo.oku(klasor) }
         .sheet(item: $paylasilan) { PaylasimSayfasi(dosya: $0.url) }
@@ -136,6 +143,14 @@ struct OlcumDetay: View {
         } footer: {
             Text("Zemin, ölçülen köşe ve kot noktalarından tahmin edilir (25 cm ızgara). Ne kadar çok kot noktası, o kadar doğru sonuç: çukur, tümsek ve eğim değişimlerini işaretle.")
         }
+    }
+
+    private func kosePayiAyarla(_ m: Double) {
+        guard var k = kayit else { return }
+        k.kosePayi = m == 0 ? nil : m
+        k.konseptler = k.konseptler?.map { var c = $0; c.kumeRenkleri = nil; c.kumeAdlari = nil; return c } // metraj yeniden
+        try? Depo.kaydet(k, klasor: klasor)
+        kayit = k
     }
 
     /// Hatalı fotoğrafı ve ona ait konsepti siler (ölçüme dokunmaz).

@@ -90,7 +90,7 @@ struct KonseptEkrani: View {
         .onChange(of: secilen) { _, yeni in if let yeni { konseptYukle(yeni) } }
         .sheet(item: $paylasilan) { PaylasimSayfasi(dosya: $0.url) }
         .sheet(isPresented: Binding(get: { yeniObjeKonumu != nil }, set: { if !$0 { yeniObjeKonumu = nil } })) {
-            if let p = yeniObjeKonumu { ObjeSecici(baslangicBoy: yeniObjeBoyu) { tur, boy in objeEkle(tur: tur, boy: boy, konum: p) } }
+            if let p = yeniObjeKonumu { ObjeSecici(proje: kayit?.projeTuru ?? .bahce, baslangicBoy: yeniObjeBoyu) { tur, boy in objeEkle(tur: tur, boy: boy, konum: p) } }
         }
         .alert("Bilgi", isPresented: Binding(get: { bilgi != nil }, set: { if !$0 { bilgi = nil } })) {
             Button("Tamam", role: .cancel) {}
@@ -264,32 +264,52 @@ struct KonseptEkrani: View {
     }
 }
 
-/// Kütüphaneden obje ve boy seçimi.
+/// Kütüphaneden obje ve boy seçimi (projeye uygun olanlar; istenirse hepsi).
 struct ObjeSecici: View {
+    var proje: ProjeTuru = .bahce
     var baslangicBoy: Double? = nil
     let sec: (String, Double) -> Void
     @Environment(\.dismiss) private var kapat
-    @State private var secili: KutuphaneOgesi = Kutuphane.ogeler[0]
-    @State private var boy: Double = Kutuphane.ogeler[0].varsayilanBoy
+    @State private var hepsi = false
+    @State private var secili: KutuphaneOgesi?
+    @State private var boy: Double = 1
+
+    private var liste: [KutuphaneOgesi] { hepsi ? Kutuphane.ogeler : Kutuphane.ogeler(proje) }
 
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Obje", selection: $secili) {
-                    ForEach(Kutuphane.ogeler) { o in Text("\(o.grup) · \(o.ad)").tag(o) }
+                Toggle("Tüm kütüphaneyi göster", isOn: $hepsi)
+                ForEach(Array(Dictionary(grouping: liste, by: \.grup).keys).sorted(), id: \.self) { g in
+                    Section(g) {
+                        ForEach(liste.filter { $0.grup == g }) { o in
+                            Button {
+                                secili = o
+                                boy = min(max(baslangicBoy ?? o.varsayilanBoy, o.enAz), o.enCok)
+                            } label: {
+                                HStack {
+                                    Text(o.ad).foregroundStyle(.primary)
+                                    if o.gercekci { Image(systemName: "camera.macro").foregroundStyle(.green).font(.caption) }
+                                    Spacer()
+                                    if secili?.id == o.id { Image(systemName: "checkmark").foregroundStyle(.green) }
+                                }
+                            }
+                        }
+                    }
                 }
-                .pickerStyle(.inline)
-                .onChange(of: secili) { _, o in boy = min(max(baslangicBoy ?? o.varsayilanBoy, o.enAz), o.enCok) }
-                Section("Boy: \(String(format: "%.1f", boy)) m") {
-                    Slider(value: $boy, in: secili.enAz...secili.enCok, step: 0.1)
+                if let s = secili {
+                    Section("Boy: \(String(format: "%.2f", boy)) m") {
+                        Slider(value: $boy, in: s.enAz...s.enCok, step: 0.05)
+                    }
                 }
             }
-            .onAppear { if let b = baslangicBoy { boy = min(max(b, secili.enAz), secili.enCok) } }
             .navigationTitle("Obje seç")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { kapat() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Ekle") { sec(secili.id, boy); kapat() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Ekle") { if let s = secili { sec(s.id, boy); kapat() } }.disabled(secili == nil)
+                }
             }
         }
     }
