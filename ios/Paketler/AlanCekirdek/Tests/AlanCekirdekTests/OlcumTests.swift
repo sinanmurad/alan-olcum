@@ -1,0 +1,48 @@
+import XCTest
+@testable import AlanCekirdek
+
+final class OlcumTests: XCTestCase {
+    let dikdortgen: [Nokta] = [Nokta(0, 0, 0), Nokta(4, 0, 0), Nokta(4, 0, 3), Nokta(0, 0, 3)]
+
+    func testMesafeVeCevre() {
+        XCTAssertEqual(Olcum.mesafe(Nokta(0, 0, 0), Nokta(3, 0, 4)), 5, accuracy: 1e-12)
+        XCTAssertEqual(Olcum.cevre(dikdortgen, kapali: true), 14, accuracy: 1e-12)
+        XCTAssertEqual(Olcum.cevre(dikdortgen, kapali: false), 11, accuracy: 1e-12)
+    }
+
+    func testAlanDuzVeEgimli() {
+        XCTAssertEqual(Olcum.alan(dikdortgen), 12, accuracy: 1e-12)
+        XCTAssertEqual(Olcum.yatayAlan(dikdortgen), 12, accuracy: 1e-12)
+        // 3 m'lik kenar boyunca 4 m yükselen eğim: yüzey 4 × 5 = 20 m², plan 4 × 3 = 12 m²
+        let egimli = [Nokta(0, 0, 0), Nokta(4, 0, 0), Nokta(4, 4, 3), Nokta(0, 4, 3)]
+        XCTAssertEqual(Olcum.alan(egimli), 20, accuracy: 1e-9)
+        XCTAssertEqual(Olcum.yatayAlan(egimli), 12, accuracy: 1e-9)
+        XCTAssertEqual(Olcum.kotFarki(egimli), 4, accuracy: 1e-12)
+    }
+
+    func testYerlesimKenarBoyunca() throws {
+        let a = Nokta(1, 0.2, 1), b = Nokta(1 + 3, 0.5, 1 + 4) // yatayda 5 m, biraz yukarıda
+        let y = try XCTUnwrap(Yerlesim(a: a, b: b))
+        let dort = y.dunyaya(Nokta(5, 0, 0))
+        XCTAssertEqual(dort.x, 4, accuracy: 1e-9)
+        XCTAssertEqual(dort.z, 5, accuracy: 1e-9)
+        XCTAssertEqual(dort.y, 0.2, accuracy: 1e-9) // tasarım A'nın zeminine oturur, eğilmez
+        XCTAssertEqual(ic(y.x, y.z), 0, accuracy: 1e-12)
+        XCTAssertEqual(uzunluk(capraz(y.x, y.y) - y.z), 0, accuracy: 1e-12) // sağ el sistemi
+        XCTAssertEqual(Olcum.mesafe(y.dunyaya(Nokta(4, 0, 3)), a), 5, accuracy: 1e-9) // ölçü korunur
+    }
+
+    func testYerlesimCeyrekDonus() throws {
+        let a = Nokta(0, 0, 0), b = Nokta(1, 0, 0)
+        let d0 = try XCTUnwrap(Yerlesim(a: a, b: b, ceyrek: 0))
+        let d1 = try XCTUnwrap(Yerlesim(a: a, b: b, ceyrek: 1))
+        let d4 = try XCTUnwrap(Yerlesim(a: a, b: b, ceyrek: 4))
+        XCTAssertEqual(d4, d0)
+        XCTAssertEqual(ic(d0.x, d1.x), 0, accuracy: 1e-12)
+        XCTAssertEqual(uzunluk(capraz(d1.x, d1.y) - d1.z), 0, accuracy: 1e-12)
+    }
+
+    func testYakinNoktalarYonVermez() {
+        XCTAssertNil(Yerlesim(a: Nokta(0, 0, 0), b: Nokta(0.01, 1, 0)))
+    }
+}

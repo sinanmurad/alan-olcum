@@ -1,0 +1,23 @@
+name: iOS derleme kontrolü
+
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios-ci.yml"]
+  workflow_dispatch:
+
+jobs:
+  derle:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Çekirdek testleri (ölçüm matematiği)
+        run: cd ios/Paketler/AlanCekirdek && swift test
+      - name: Xcode projesini üret
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Derle (imzasız, gerçek cihaz hedefi)
+        run: |
+          cd ios
+          xcodebuild -project AlanOlcum.xcodeproj -scheme AlanOlcum -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > derleme.log 2>&1 \
+            || { grep -E "error:" derleme.log | sort -u | head -60; tail -40 derleme.log; exit 1; }
+          grep -E "BUILD SUCCEEDED" derleme.log
