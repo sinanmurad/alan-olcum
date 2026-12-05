@@ -1,5 +1,5 @@
 // Service worker: uygulama kabuğu ve büyük kütüphaneler önbellekte; sahada zayıf internette de açılır.
-const SURUM = 'alan-olcum-v2';
+const SURUM = 'alan-olcum-v3';
 const KABUK = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/kareSecici.js', 'js/kurallar.js', 'js/plakaIsci.js',

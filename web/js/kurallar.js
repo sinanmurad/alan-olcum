@@ -11,6 +11,7 @@ export const KURALLAR = Object.freeze({
   minHareket: 9, // son kareden bu kadar (ortalama gri fark) değişmeden yeni kare alınmaz
   maxBeklemeMs: 1500, // keskin kare varsa en geç bu sürede bir kare alınır
   minAralikMs: 500, // iki kare arasında en az bu süre (saniyede en fazla 2 kare; ölçüm hattıyla aynı)
+  minParlaklik: 45, // ortalama gri bunun altındaysa kare alınmaz (karanlık / kamera açılıyor)
   keskinlikOrani: 0.6, // son keskinlik ortalamasının altındaki kareler bulanık sayılır
   kareJpegKalite: 0.92,
   hedefKareUzunKenar: 1920,

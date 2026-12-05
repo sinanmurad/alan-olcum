@@ -23,6 +23,11 @@ export class KareSecici {
     const gri = new Float32Array(w * h);
     for (let i = 0, j = 0; i < gri.length; i++, j += 4) gri[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
 
+    let toplam = 0;
+    for (let i = 0; i < gri.length; i++) toplam += gri[i];
+    if (toplam / gri.length < K.minParlaklik) {
+      return { al: false, uyari: 'Ortam çok karanlık: ölçüm için gün ışığında çek.' };
+    }
     const keskinlik = laplacianVaryans(gri, w, h);
     this.keskinlikOrt = this.keskinlikOrt ? this.keskinlikOrt * 0.9 + keskinlik * 0.1 : keskinlik;
     const keskin = keskinlik >= this.keskinlikOrt * K.keskinlikOrani;
