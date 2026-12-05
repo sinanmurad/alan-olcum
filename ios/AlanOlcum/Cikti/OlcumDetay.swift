@@ -9,7 +9,9 @@ extension OlcumKaydi {
         return Plan(sinir: noktalar.map { ($0.ad, n($0)) },
                     kotNoktalari: (kotNoktalari ?? []).map { ($0.ad, n($0)) },
                     sifir: sifir.map(n),
-                    kapali: kapali)
+                    kapali: kapali,
+                    otoKotlar: (otoKotlar ?? []).map { Nokta($0[0], $0[1], $0[2]) },
+                    olcek: olcekKatsayisi ?? 1)
     }
 
     /// Dosya adı için güvenli ad.
@@ -41,7 +43,10 @@ struct OlcumDetay: View {
                     satir("Köşe", "\(p.sinir.count)")
                     satir("Çevre (plan)", Bicim.metre(p.cevre))
                     if p.kapali { satir("Alan (plan)", Bicim.metrekare(p.alan)) }
-                    satir("Kot noktası", "\(p.kotNoktalari.count)")
+                    satir("Kot noktası", "\(p.kotNoktalari.count) elle · \(p.otoKotlar.count) otomatik")
+                    if let o = k.olcekKatsayisi, o != 1 {
+                        satir("Şeritle ölçek düzeltmesi", String(format: "×%.4f", o))
+                    }
                     let kotlar = (p.sinir + p.kotNoktalari).map(\.kot)
                     if let a = kotlar.min(), let b = kotlar.max() {
                         satir("Kot aralığı", "\(Zemin.kotMetni(a)) … \(Zemin.kotMetni(b))")

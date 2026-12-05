@@ -84,6 +84,10 @@ struct OlcumKaydi: Codable {
     var fotograflar: [KayitliFoto]? = nil
     var konseptler: [KayitliKonsept]? = nil
     var objeler: [KayitliObje]? = nil
+    /// Yürürken toplanan otomatik zemin kotları [x, y, z] (dünya, ham ARKit).
+    var otoKotlar: [[Double]]? = nil
+    /// Şeritle ölçek düzeltmesi (1 = yok). Ham koordinatlar değişmez; plan, metraj ve hafriyatta uygulanır.
+    var olcekKatsayisi: Double? = nil
     var koordinat = "ARKit dünya: metre, Y yukarı"
 }
 

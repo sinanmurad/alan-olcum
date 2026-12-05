@@ -46,6 +46,16 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var takipMesaji: String?
     @Published private(set) var fotograflar: [OlcumKaydi.KayitliFoto] = []
     @Published private(set) var flas = false
+    @Published private(set) var yapisma: Yapisma.Tur = .yok
+    @Published private(set) var bulutSayisi = 0
+    /// Şeritle ölçek düzeltmesi; ham koordinatlara dokunmaz, çıktılarda uygulanır.
+    @Published var olcekKatsayisi: Double = 1
+
+    // Otomatik kot için zemin noktası bulutu: 5 cm'lik vokseller (her vokselde ilk nokta).
+    private var bulut = [Int64: SIMD3<Float>]()
+    private var sonBulut: TimeInterval = 0
+    private let enFazlaBulut = 400_000
+    private var taslakAdi = "Taslak (kaydedilmedi)"
 
     let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
     private let kok = AnchorEntity(world: .zero)
@@ -105,9 +115,15 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         let p = noktalarCift
         guard p.count >= 2 else { return [] }
         var k: [Kenar] = []
-        for i in 1..<p.count { k.append(Kenar(id: i - 1, ad: "P\(i)–P\(i + 1)", yatay: Olcum.yatayMesafe(p[i - 1], p[i]))) }
-        if kapali { k.append(Kenar(id: p.count - 1, ad: "P\(p.count)–P1", yatay: Olcum.yatayMesafe(p[p.count - 1], p[0]))) }
+        for i in 1..<p.count { k.append(Kenar(id: i - 1, ad: "P\(i)–P\(i + 1)", yatay: Olcum.yatayMesafe(p[i - 1], p[i]) * olcekKatsayisi)) }
+        if kapali { k.append(Kenar(id: p.count - 1, ad: "P\(p.count)–P1", yatay: Olcum.yatayMesafe(p[p.count - 1], p[0]) * olcekKatsayisi)) }
         return k
+    }
+
+    /// Girilen şerit ölçülerinden ölçek düzeltmesi önerisi (ham, düzeltmesiz kenarlarla hesaplanır).
+    var olcekOnerisi: OlcekDuzeltme.Sonuc? {
+        let girilen = kenarlar.compactMap { k in seritOlculeri[k.id].map { (k.yatay / olcekKatsayisi, $0) } }
+        return OlcekDuzeltme.hesapla(olculen: girilen.map(\.0), serit: girilen.map(\.1))
     }
 
     func dogrulama(_ k: Kenar) -> Dogrulama? {
@@ -148,6 +164,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
             kotNoktalari.append(p)
         }
         yenidenCiz()
+        taslakKaydet()
     }
 
     func sifiriAtla() {
@@ -162,6 +179,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         kapali = true
         asama = .kot
         yenidenCiz()
+        taslakKaydet()
     }
 
     func geriAl() {
@@ -177,6 +195,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
             break
         }
         yenidenCiz()
+        taslakKaydet()
     }
 
     /// Konumu ve açısı kayıtlı fotoğraf çeker (konsept için ChatGPT'ye bu fotoğraflar gider).
@@ -201,6 +220,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
             }
         }
         fotograflar.append(foto)
+        taslakKaydet()
         flas = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.flas = false }
     }
@@ -217,9 +237,9 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
 
     /// Ölçümü kaydeder; kayıt klasörünü döndürür.
     @discardableResult
-    func kaydet(ad: String) throws -> URL? {
+    func kaydet(ad: String, taslak: Bool = false) throws -> URL? {
         guard let klasor else { return nil }
-        kaydedici?.bitir()
+        if !taslak { kaydedici?.bitir() }
         let p = noktalarCift
         let s = sifirY ?? 0
         func kayitli(_ ad: String, _ v: SIMD3<Float>) -> OlcumKaydi.KayitliNokta {
@@ -244,10 +264,25 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
                 let d = dogrulama(k)
                 return .init(ad: k.ad, yatayM: k.yatay, seritM: seritOlculeri[k.id], durum: d.map(OlcumKaydi.durumMetni))
             },
-            fotograflar: fotograflar
+            fotograflar: fotograflar,
+            otoKotlar: taslak ? nil : otomatikKotlar().map { [$0.x, $0.y, $0.z] },
+            olcekKatsayisi: olcekKatsayisi == 1 ? nil : olcekKatsayisi
         )
         try Depo.kaydet(kayit, klasor: klasor)
         return klasor
+    }
+
+    /// Çökme ya da kapanmaya karşı: her değişiklikte ölçüm "taslak" olarak diske yazılır.
+    private func taslakKaydet() {
+        guard !noktalar.isEmpty || sifir != nil || !fotograflar.isEmpty else { return }
+        _ = try? kaydet(ad: taslakAdi, taslak: true)
+    }
+
+    /// Bulut + elle ölçülen zeminden otomatik kot ızgarası.
+    func otomatikKotlar() -> [Nokta] {
+        guard kapali else { return [] }
+        let elle = noktalarCift + kotNoktalari.map(nokta)
+        return KotIzgarasi.olustur(bulut: bulut.values.map(nokta), sinir: noktalarCift, elle: elle)
     }
 
     // MARK: - Çizim
@@ -328,6 +363,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
     private func nisanBul() {
         var yeniEngel = false
         var yeniKapanacak = false
+        var yeniYapisma: Yapisma.Tur = .yok
         switch asama {
         case .sifir:
             nisan = ARAraclari.ortadanIsin(arView) // eşik basamak olabilir: her yüzey
@@ -347,18 +383,46 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
             if let n = nisan, Zemin.kapanmayaYakin(nokta(n), noktalar: noktalarCift) {
                 yeniKapanacak = true
                 nisan = noktalar.first // mıknatıs: ilk noktaya yapışır
+            } else if let n = nisan {
+                // Duvar / bordür dibine ve köşesine yapışma (algılanan dikey yüzeylerden).
+                let duzlemler = (arView.session.currentFrame?.anchors ?? []).compactMap { a -> Yapisma.DikeyDuzlem? in
+                    guard let d = a as? ARPlaneAnchor, d.alignment == .vertical else { return nil }
+                    let t = d.transform
+                    let merkez = t * SIMD4<Float>(d.center.x, d.center.y, d.center.z, 1)
+                    return Yapisma.DikeyDuzlem(nokta: Nokta(Double(merkez.x), Double(merkez.y), Double(merkez.z)),
+                                               normal: Nokta(Double(t.columns.1.x), Double(t.columns.1.y), Double(t.columns.1.z)))
+                }
+                let (y, tur) = Yapisma.yapistir(nokta(n), duzlemler: duzlemler)
+                nisan = SIMD3<Float>(Float(y.x), Float(y.y), Float(y.z))
+                yeniYapisma = tur
             }
         case .kot:
             nisan = ARAraclari.ortadanIsin(arView, hizalama: .horizontal)
         }
         if engelVar != yeniEngel { DispatchQueue.main.async { self.engelVar = yeniEngel } }
         if kapanacak != yeniKapanacak { DispatchQueue.main.async { self.kapanacak = yeniKapanacak } }
+        if yapisma != yeniYapisma { DispatchQueue.main.async { self.yapisma = yeniYapisma } }
     }
 
     // MARK: - ARSessionDelegate
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
         kaydedici?.degerlendir(frame)
+        bulutTopla(frame)
+    }
+
+    /// Yürürken zemin noktası toplar (otomatik kot için). 5 cm voksel, sınırlı bellek.
+    private func bulutTopla(_ frame: ARFrame) {
+        guard case .normal = frame.camera.trackingState, frame.timestamp - sonBulut >= 0.25,
+              bulut.count < enFazlaBulut, let noktalar = frame.rawFeaturePoints?.points else { return }
+        sonBulut = frame.timestamp
+        for p in noktalar {
+            let k = (Int64((p.x / 0.05).rounded(.down)) & 0x1FFFFF) << 42
+                  | (Int64((p.y / 0.05).rounded(.down)) & 0x1FFFFF) << 21
+                  | (Int64((p.z / 0.05).rounded(.down)) & 0x1FFFFF)
+            if bulut[k] == nil { bulut[k] = p }
+        }
+        if bulut.count / 500 != bulutSayisi / 500 { bulutSayisi = bulut.count }
     }
 
     func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {

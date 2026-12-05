@@ -76,7 +76,7 @@ struct OlcumEkrani: View {
                 if let (az, en) = m.kotAraligi, en - az > 0.005 {
                     Text("Kot \(Zemin.kotMetni(az)) … \(Zemin.kotMetni(en))")
                 }
-                Text("Kayıt: \(m.kareSayisi) kare").foregroundStyle(.secondary)
+                Text("Kayıt: \(m.kareSayisi) kare · zemin \(m.bulutSayisi) nokta").foregroundStyle(.secondary)
             }
             .font(.footnote.monospacedDigit())
             .padding(10)
@@ -87,6 +87,8 @@ struct OlcumEkrani: View {
     @ViewBuilder private var uyarilar: some View {
         if let mesaj = m.takipMesaji ?? (m.nisanVar ? nil : String(localized: "Yüzey aranıyor: telefonu yavaşça gezdir")) {
             bant(mesaj, renk: .yellow)
+        } else if m.yapisma != .yok && m.asama == .sinir {
+            bant(m.yapisma == .kose ? String(localized: "Köşeye yapıştı") : String(localized: "Duvar dibine yapıştı"), renk: .green)
         } else if m.engelVar {
             bant(String(localized: "Nişangâhın önünde engel var (duvar/mobilya). Nokta zemine indirildi; köşeyi görebildiğin yerden işaretle."), renk: .orange)
         }
@@ -170,6 +172,21 @@ struct DogrulamaSayfasi: View {
     var body: some View {
         NavigationStack {
             List {
+                if let o = m.olcekOnerisi, m.seritOlculeri.count >= OlcekDuzeltme.enAzKenar {
+                    Section {
+                        if o.uygulanabilir {
+                            Text(String(format: "Şerit ölçüleri telefonun %+.2f%% ölçek kaydığını gösteriyor. Düzeltme sonrası tüm kenarlar 3 cm içinde.", (o.katsayi - 1) * 100))
+                            if m.olcekKatsayisi == 1 {
+                                Button("Ölçek düzeltmesini uygula") { m.olcekKatsayisi = o.katsayi }
+                            } else {
+                                Button("Düzeltmeyi kaldır", role: .destructive) { m.olcekKatsayisi = 1 }
+                            }
+                        } else if m.olcekKatsayisi == 1 {
+                            Text("Fark tek tip bir ölçek kayması değil: \"Tekrar ölç\" görünen kenarın köşelerini yeniden işaretle.")
+                                .foregroundStyle(.secondary)
+                        }
+                    } header: { Text("Ölçek düzeltmesi") }
+                }
                 Section {
                     ForEach(m.kenarlar) { k in
                         KenarSatiri(kenar: k, m: m)

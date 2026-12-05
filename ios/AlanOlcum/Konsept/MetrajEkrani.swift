@@ -20,6 +20,7 @@ struct MetrajEkrani: View {
     @State private var etiketler: [Int] = []       // hücre → küme (−1: fotoğrafta görünmüyor)
     @State private var hucreAlani = 0.0
     @State private var hucreBoyu = 0.25
+    @State private var olcekKatsayisi = 1.0
     @State private var hata: String?
     @State private var paylasilan: PaylasimDosyasi?
 
@@ -90,7 +91,7 @@ struct MetrajEkrani: View {
     private var sinirlar: [(String, Double)] {
         let gorunen = zip(hucreler, etiketler).filter { $0.1 >= 0 && adlar[$0.1] != Self.yokSay }
         let s = Kumeleme.sinirUzunluklari(hucreler: gorunen.map(\.0), adlar: gorunen.map { adlar[$0.1] }, hucre: hucreBoyu)
-        return s.map { ($0.key.replacingOccurrences(of: "|", with: " – "), $0.value) }.sorted { $0.1 > $1.1 }
+        return s.map { ($0.key.replacingOccurrences(of: "|", with: " – "), $0.value * olcekKatsayisi) }.sorted { $0.1 > $1.1 }
     }
 
     private func hesapla() async {
@@ -121,8 +122,10 @@ struct MetrajEkrani: View {
             return (m, e)
         }.value
         hucreler = ag.hucreler
-        hucreAlani = ag.hucreAlani
+        let olcek = k.olcekKatsayisi ?? 1                 // şeritle ölçek düzeltmesi
+        hucreAlani = ag.hucreAlani * olcek * olcek
         hucreBoyu = ag.hucreBoyu
+        olcekKatsayisi = olcek
         merkezler = sonuc.0
         etiketler = sonuc.1
         adlar = kons.kumeAdlari?.count == merkezler.count ? kons.kumeAdlari! : merkezler.map(Self.tahmin)

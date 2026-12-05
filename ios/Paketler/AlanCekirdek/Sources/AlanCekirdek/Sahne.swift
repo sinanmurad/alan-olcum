@@ -69,13 +69,14 @@ public struct ZeminAgi {
         let x0 = sinir.map(\.x).min()!, x1 = sinir.map(\.x).max()!
         let z0 = sinir.map(\.z).min()!, z1 = sinir.map(\.z).max()!
         let nx = Int(((x1 - x0) / hucre).rounded(.up)), nz = Int(((z1 - z0) / hucre).rounded(.up))
+        let idw = YerelIDW(kotlar)
         var dizin = [Int: UInt32]()
         var n: [Nokta] = [], u: [UInt32] = [], h: [Nokta] = []
         func kose(_ i: Int, _ j: Int) -> UInt32 {
             let anahtar = i * (nz + 2) + j
             if let k = dizin[anahtar] { return k }
             let x = x0 + Double(i) * hucre, z = z0 + Double(j) * hucre
-            n.append(Nokta(x, ZeminAgi.yukseklik(x, z, kotlar), z))
+            n.append(Nokta(x, idw.deger(x, z), z))
             let k = UInt32(n.count - 1)
             dizin[anahtar] = k
             return k
@@ -87,7 +88,7 @@ public struct ZeminAgi {
                 let a = kose(i, j), b = kose(i + 1, j), c = kose(i + 1, j + 1), d = kose(i, j + 1)
                 // yukarıdan bakınca saat yönünün tersi (normal +Y)
                 u += [a, d, c, a, c, b]
-                h.append(Nokta(cx, ZeminAgi.yukseklik(cx, cz, kotlar), cz))
+                h.append(Nokta(cx, idw.deger(cx, cz), cz))
             }
         }
         noktalar = n

@@ -23,9 +23,14 @@ public struct Plan {
     public let kotNoktalari: [PlanNoktasi]
     public let sifir: PlanNoktasi?
     public let kapali: Bool
+    /// Yürürken toplanan otomatik kotlar: zemin tahmininde kullanılır, planda tek tek yazılmaz.
+    public let otoKotlar: [PlanNoktasi]
+    private let idw: YerelIDW
 
     /// Dünya noktalarını (ARKit: metre, Y yukarı) plana çevirir.
-    public init(sinir: [(String, Nokta)], kotNoktalari: [(String, Nokta)], sifir: Nokta?, kapali: Bool) {
+    /// `olcek`: şeritle ölçek düzeltmesi katsayısı (1 = düzeltme yok); P1 etrafında uygulanır.
+    public init(sinir: [(String, Nokta)], kotNoktalari: [(String, Nokta)], sifir: Nokta?, kapali: Bool,
+                otoKotlar: [Nokta] = [], olcek: Double = 1) {
         let sifirY = sifir?.y ?? sinir.first?.1.y ?? 0
         let o = sinir.first?.1 ?? Nokta(0, 0, 0)
         // Kuşbakışı görünüm: X = x, Y = −z (yukarıdan bakınca ayna görüntüsü olmaz).
@@ -37,13 +42,16 @@ public struct Plan {
         }
         let n = (-t.1, t.0)
         func cevir(_ ad: String, _ p: Nokta) -> PlanNoktasi {
-            let X = p.x - o.x, Y = -(p.z - o.z)
-            return PlanNoktasi(ad: ad, u: X * t.0 + Y * t.1, v: X * n.0 + Y * n.1, kot: p.y - sifirY)
+            let X = (p.x - o.x) * olcek, Y = -(p.z - o.z) * olcek
+            return PlanNoktasi(ad: ad, u: X * t.0 + Y * t.1, v: X * n.0 + Y * n.1, kot: (p.y - sifirY) * olcek)
         }
         self.sinir = sinir.map { cevir($0.0, $0.1) }
         self.kotNoktalari = kotNoktalari.map { cevir($0.0, $0.1) }
         self.sifir = sifir.map { cevir("±0.00", $0) }
         self.kapali = kapali
+        self.otoKotlar = otoKotlar.map { cevir("", $0) }
+        // Kot tahmini plan koordinatında (u, v) yapılır: u → x, v → z yerine geçer.
+        idw = YerelIDW((self.sinir + self.kotNoktalari + self.otoKotlar).map { Nokta($0.u, $0.kot, $0.v) })
     }
 
     public var tumNoktalar: [PlanNoktasi] { sinir + kotNoktalari + (sifir.map { [$0] } ?? []) }
@@ -94,19 +102,7 @@ public struct Plan {
 
     /// Zemin kotunun (u, v) noktasındaki tahmini: ölçülen tüm kotlu noktalardan ters mesafe ağırlıklı ortalama.
     /// Bir ölçü noktasının 1 cm yakınındaysa onun kotu aynen alınır.
-    public func zeminKotu(_ u: Double, _ v: Double) -> Double {
-        let p = sinir + kotNoktalari
-        guard !p.isEmpty else { return 0 }
-        var pay = 0.0, payda = 0.0
-        for n in p {
-            let d2 = (n.u - u) * (n.u - u) + (n.v - v) * (n.v - v)
-            if d2 < 1e-4 { return n.kot }
-            let w = 1 / d2
-            pay += w * n.kot
-            payda += w
-        }
-        return pay / payda
-    }
+    public func zeminKotu(_ u: Double, _ v: Double) -> Double { idw.deger(u, v) }
 }
 
 /// Hafriyat ve dolgu: mevcut zemin ile hedef kot arasındaki hacim, sınır çokgeninin içinde.

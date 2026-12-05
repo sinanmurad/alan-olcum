@@ -148,3 +148,48 @@ public enum ObjeAdayi {
         return adaylar.sorted { $0.boyOrani > $1.boyOrani }
     }
 }
+
+/// Hızlı ters mesafe ağırlıklı kot tahmini: noktalar 1 m'lik hücrelere dizinlenir, sorgu yalnızca yakın
+/// hücrelere bakar (binlerce otomatik kot noktasında da telefonda akıcı kalsın diye).
+public struct YerelIDW {
+    private let x: [Double], z: [Double], y: [Double]
+    private let dizin: [Int64: [Int]]
+    private let boy: Double
+
+    public init(_ noktalar: [Nokta], hucre: Double = 1.0) {
+        x = noktalar.map(\.x); z = noktalar.map(\.z); y = noktalar.map(\.y)
+        boy = hucre
+        var d = [Int64: [Int]]()
+        for (i, p) in noktalar.enumerated() { d[YerelIDW.anahtar(p.x, p.z, hucre), default: []].append(i) }
+        dizin = d
+    }
+
+    static func anahtar(_ x: Double, _ z: Double, _ h: Double) -> Int64 {
+        (Int64((x / h).rounded(.down)) << 32) ^ (Int64((z / h).rounded(.down)) & 0xFFFF_FFFF)
+    }
+
+    /// (x, z) noktasındaki kot. En az 4 komşu bulunana kadar arama halkası büyür (en çok 6 m), bulunamazsa tüm noktalar.
+    public func deger(_ px: Double, _ pz: Double) -> Double {
+        guard !x.isEmpty else { return 0 }
+        let ci = Int64((px / boy).rounded(.down)), cj = Int64((pz / boy).rounded(.down))
+        var secilen: [Int] = []
+        var r: Int64 = 1
+        while r <= 6 {
+            secilen.removeAll(keepingCapacity: true)
+            for i in (ci - r)...(ci + r) { for j in (cj - r)...(cj + r) {
+                if let l = dizin[(i << 32) ^ (j & 0xFFFF_FFFF)] { secilen += l }
+            } }
+            if secilen.count >= 4 { break }
+            r += 1
+        }
+        if secilen.count < 4 { secilen = Array(x.indices) }
+        var pay = 0.0, payda = 0.0
+        for i in secilen {
+            let d2 = (x[i] - px) * (x[i] - px) + (z[i] - pz) * (z[i] - pz)
+            if d2 < 1e-4 { return y[i] }
+            pay += y[i] / d2
+            payda += 1 / d2
+        }
+        return pay / payda
+    }
+}

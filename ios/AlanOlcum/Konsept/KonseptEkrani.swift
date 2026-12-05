@@ -14,6 +14,9 @@ struct KonseptEkrani: View {
     @State private var isleniyor = false
     @State private var objeModu = false
     @State private var yeniObjeKonumu: Nokta?
+    @State private var yeniObjeBoyu: Double?
+    @State private var oneriler: [(konum: Nokta, boy: Double)] = []
+    @State private var oneriAraniyor = false
     @State private var paylasilan: PaylasimDosyasi?
     @State private var bilgi: String?
 
@@ -47,6 +50,14 @@ struct KonseptEkrani: View {
             if konsept != nil {
                 Section {
                     Toggle(isOn: $objeModu) { Label("Obje yerleştir", systemImage: "tree") }
+                    Button { adaylariBul() } label: {
+                        Label(oneriAraniyor ? "Aranıyor…" : "Obje yerlerini öner", systemImage: "sparkle.magnifyingglass")
+                    }
+                    .disabled(oneriAraniyor)
+                    if !oneriler.isEmpty {
+                        Text("\(oneriler.count) öneri: görseldeki sarı işaretlere dokunup türünü seç. Öneriler yanlış olabilir; yanlış olanı boş ver.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     ForEach(kayit?.objeler ?? []) { o in
                         HStack {
                             Text(Kutuphane.oge(o.tur)?.ad ?? o.tur)
@@ -73,7 +84,7 @@ struct KonseptEkrani: View {
         .onChange(of: secilen) { _, yeni in if let yeni { konseptYukle(yeni) } }
         .sheet(item: $paylasilan) { PaylasimSayfasi(dosya: $0.url) }
         .sheet(isPresented: Binding(get: { yeniObjeKonumu != nil }, set: { if !$0 { yeniObjeKonumu = nil } })) {
-            if let p = yeniObjeKonumu { ObjeSecici { tur, boy in objeEkle(tur: tur, boy: boy, konum: p) } }
+            if let p = yeniObjeKonumu { ObjeSecici(baslangicBoy: yeniObjeBoyu) { tur, boy in objeEkle(tur: tur, boy: boy, konum: p) } }
         }
         .alert("Bilgi", isPresented: Binding(get: { bilgi != nil }, set: { if !$0 { bilgi = nil } })) {
             Button("Tamam", role: .cancel) {}
@@ -90,6 +101,17 @@ struct KonseptEkrani: View {
                 ZStack(alignment: .topLeading) {
                     Image(uiImage: g).resizable().scaledToFit().frame(width: geo.size.width, height: geo.size.height)
                     if let foto {
+                        ForEach(oneriler.indices, id: \.self) { i in
+                            if let (u, v) = foto.kamera.portreUV(oneriler[i].konum) {
+                                Button {
+                                    yeniObjeBoyu = oneriler[i].boy
+                                    yeniObjeKonumu = oneriler[i].konum
+                                } label: {
+                                    Image(systemName: "questionmark.circle.fill").font(.title2).foregroundStyle(.black, .yellow)
+                                }
+                                .position(x: ox + u * w, y: oy + v * h - 12)
+                            }
+                        }
                         ForEach(kayit?.objeler ?? []) { o in
                             if let (u, v) = foto.kamera.portreUV(Nokta(o.x, o.y, o.z)), (0...1).contains(u), (0...1).contains(v) {
                                 Image(systemName: "mappin.circle.fill")
@@ -173,7 +195,45 @@ struct KonseptEkrani: View {
         k.objeler = l
         kayit = k
         kaydet()
+        oneriler.removeAll { Olcum.yatayMesafe($0.konum, konum) < 0.3 }
         yeniObjeKonumu = nil
+        yeniObjeBoyu = nil
+    }
+
+    /// Fotoğraf ile konsept arasındaki farktan dikey obje adaylarını bulur; tabanını zemine, boyunu fotoğraf geometrisinden hesaplar.
+    private func adaylariBul() {
+        guard let k = kayit, let f = foto, let ag = ZeminKatmani.ag(k, hucre: 0.5),
+              let fg = fotoGorsel?.cgImage, let kg = konseptGorsel?.cgImage else { return }
+        oneriAraniyor = true
+        Task.detached {
+            var sonuc: [(konum: Nokta, boy: Double)] = []
+            if let a = PikselOrnekleyici(fg, enBoy: 128), let b = PikselOrnekleyici(kg, enBoy: 128), a.w == b.w, a.h == b.h {
+                var fark = [Double](repeating: 0, count: a.w * a.h)
+                for y in 0..<a.h { for x in 0..<a.w {
+                    let u = (Double(x) + 0.5) / Double(a.w), v = (Double(y) + 0.5) / Double(a.h)
+                    let d = a.renk(u: u, v: v) - b.renk(u: u, v: v)
+                    fark[y * a.w + x] = ((d * d).sum() / 3).squareRoot()
+                } }
+                for aday in ObjeAdayi.bul(fark: fark, w: a.w, h: a.h).prefix(8) {
+                    let (o, yon) = f.kamera.isin(portreU: aday.u, v: aday.v)
+                    guard let taban = ag.kesisim(baslangic: o, yon: yon) else { continue }
+                    // Boy: tabanın üstündeki dikey çizgi görüntüde aday bölgesinin tepesine ulaşana kadar.
+                    let hedefV = aday.v - aday.boyOrani
+                    var alt = 0.1, ust = 15.0
+                    for _ in 0..<40 {
+                        let orta = (alt + ust) / 2
+                        guard let (_, v) = f.kamera.portreUV(taban + Nokta(0, orta, 0)) else { ust = orta; continue }
+                        if v > hedefV { alt = orta } else { ust = orta }
+                    }
+                    sonuc.append((taban, ((alt + ust) / 2 * 10).rounded() / 10))
+                }
+            }
+            await MainActor.run {
+                oneriler = sonuc
+                oneriAraniyor = false
+                if sonuc.isEmpty { bilgi = String(localized: "Konseptte belirgin yeni bir dikey obje bulunamadı. Objeleri dokunarak yerleştirebilirsin.") }
+            }
+        }
     }
 
     private func objeSil(_ idx: IndexSet) {
@@ -187,6 +247,7 @@ struct KonseptEkrani: View {
 
 /// Kütüphaneden obje ve boy seçimi.
 struct ObjeSecici: View {
+    var baslangicBoy: Double? = nil
     let sec: (String, Double) -> Void
     @Environment(\.dismiss) private var kapat
     @State private var secili: KutuphaneOgesi = Kutuphane.ogeler[0]
@@ -199,11 +260,12 @@ struct ObjeSecici: View {
                     ForEach(Kutuphane.ogeler) { o in Text("\(o.grup) · \(o.ad)").tag(o) }
                 }
                 .pickerStyle(.inline)
-                .onChange(of: secili) { _, o in boy = o.varsayilanBoy }
+                .onChange(of: secili) { _, o in boy = min(max(baslangicBoy ?? o.varsayilanBoy, o.enAz), o.enCok) }
                 Section("Boy: \(String(format: "%.1f", boy)) m") {
                     Slider(value: $boy, in: secili.enAz...secili.enCok, step: 0.1)
                 }
             }
+            .onAppear { if let b = baslangicBoy { boy = min(max(b, secili.enAz), secili.enCok) } }
             .navigationTitle("Obje seç")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
