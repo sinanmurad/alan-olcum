@@ -95,7 +95,8 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         var parca = 0
         for kons in k.konseptler ?? [] {
             guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }),
-                  let img = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage,
+                  let ham = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage,
+                  case let img = KonseptTemizleme.temiz(ham, kamera: foto.kamera, objeler: k.objeler ?? []),
                   let e = try? ZeminKatmani.varlik(ag: ag, kamera: foto.kamera, doku: img, opaklik: Float(opaklik), vCevir: vCevir)
             else { continue }
             zemin.addChild(e)
@@ -147,6 +148,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         k.objeler = l
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
+        zeminiKur() // objenin eski yeri zemin dokusundan temizlenir, yenisi açılır
     }
 
     /// Kütüphaneden ekranın ortasındaki zemin noktasına obje ekler.
@@ -165,6 +167,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         k.objeler = (k.objeler ?? []) + [o]
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
+        zeminiKur()
         secili = o.id
         seciliAd = Kutuphane.oge(tur)?.ad ?? tur
     }
@@ -175,6 +178,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         k.objeler = (k.objeler ?? []).filter { $0.id != id }
         kayit = k
         try? Depo.kaydet(k, klasor: klasor)
+        zeminiKur()
         secili = nil
         seciliAd = nil
     }

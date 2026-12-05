@@ -136,6 +136,28 @@ def saksi(s):
     _tac(s, 0.85, 0.45, "yaprak", YAPRAK, 5, 5)
 
 
+def _torna(s: Sahne, profil, malzeme, n=40):
+    """Profil (yarıçap, y) çizgisini Y ekseni etrafında döndürür (çanak, kase)."""
+    p = [(r * math.cos(2 * math.pi * k / n), y, r * math.sin(2 * math.pi * k / n)) for r, y in profil for k in range(n)]
+    f = []
+    for i in range(len(profil) - 1):
+        f += [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for k in range(n)]
+    return s._mesh(p, f, malzeme)
+
+
+def cesme(s):
+    """Taş çanaklı çeşme (iki kademe). Su yüzeyi ayrı parça: uygulama akan suyu ve dokunmayı buna göre kurar."""
+    tas = s.malzeme("tas", (0.30, 0.30, 0.31), puruz=0.9)
+    su = s.malzeme("su", (0.35, 0.55, 0.65), puruz=0.05, opaklik=0.75)
+    # alt çanak: dış yüz, ağız, iç yüz
+    _torna(s, [(0.18, 0.0), (0.30, 0.12), (0.52, 0.28), (0.62, 0.50), (0.64, 0.55), (0.58, 0.55), (0.50, 0.36), (0.25, 0.25), (0.0, 0.24)], tas)
+    s.silindir(0, 0, 0.44, 0.45, 0.585, su)            # alt su yüzeyi (y ≈ 0.45)
+    s.silindir(0, 0, 0.24, 0.80, 0.09, tas)            # orta ayak
+    _torna(s, [(0.06, 0.78), (0.20, 0.84), (0.28, 0.95), (0.29, 0.98), (0.25, 0.98), (0.18, 0.90), (0.0, 0.88)], tas)
+    s.silindir(0, 0, 0.94, 0.95, 0.245, su)            # üst su yüzeyi
+    s.silindir(0, 0, 0.88, 1.05, 0.025, tas)           # fıskiye borusu
+
+
 MODELLER = {
     "zeytin": zeytin,
     "palmiye": palmiye,
@@ -145,6 +167,7 @@ MODELLER = {
     "pergola": pergola,
     "sezlong": sezlong,
     "aydinlatma_bolar": aydinlatma_bolar,
+    "cesme": cesme,
 }
 
 

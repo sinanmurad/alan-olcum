@@ -110,8 +110,10 @@ struct MetrajEkrani: View {
         guard let k = try? Depo.oku(klasor) else { hata = String(localized: "Ölçüm okunamadı."); return }
         guard let foto = k.fotograflar?.first(where: { $0.ad == fotoAdi }),
               let kons = k.konseptler?.first(where: { $0.foto == fotoAdi }),
-              let gorsel = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage
+              let hamGorsel = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage
         else { hata = String(localized: "Önce bu fotoğraf için konsept yükle."); return }
+        // Sahaya konan objelerin bölgesi zeminle doldurulur: ağaç, saksı malzeme sayılmaz.
+        let gorsel = KonseptTemizleme.temiz(hamGorsel, kamera: foto.kamera, objeler: k.objeler ?? [])
         guard let ag = ZeminKatmani.ag(k) else { hata = String(localized: "Metraj için sınırın kapalı olması gerekir."); return }
         kayit = k
         let sonuc = await Task.detached { () -> ([Kumeleme.Renk], [Int]) in

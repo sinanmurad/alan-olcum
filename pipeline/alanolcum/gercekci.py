@@ -40,6 +40,7 @@ KAYNAKLAR = [
     ("ph_masa_takimi", "obamaeverywhere/Plotline2.O", "3c00eeeb7c8088ef0d3dc4f4769f830ef9d83cf7", "public/assets/models/outdoor_table_chair_set_01", "outdoor_table_chair_set_01_1k.gltf"),
     ("ph_kucuk_agac", "tuantinghuang/threejs-examples", "c12d884f173b54aac538cd2b8c10e03fea154f90", "in-class/tree_model", "tree_small_02_1k.gltf"),
     ("ph_kucuk_agac", "bhushan0705/r3f-physics-world", "4943aa8ea81c82a863c877c641c4767c89774675", "public", "tree_small_02_1k.gltf"),
+    ("ph_goknar", "Joshkaki00/godotmark", "cb9d9f5a944cfe24741c528014317b960efc62a5", "art/nature-benchmark-archive-20260311_173846/fir_sapling_1k.gltf", "fir_sapling_1k.gltf"),
     ("ph_agac", "helaproject0-del/hela-engine", "d551170041af9d922c143cda21703a7feeaa43ec", "assets/models/polyhaven/island_tree_01", "island_tree_01_1k.gltf"),
     ("ph_agac", "ElerosVecchio/OptimizationWorkshop", "95d77973bed46af3fb18b8c372155dcdbde592cc", "resources/tree", "island_tree_01_1k.gltf"),
 ]
