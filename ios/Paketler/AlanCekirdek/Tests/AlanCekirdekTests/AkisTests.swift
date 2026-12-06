@@ -150,3 +150,49 @@ final class MalzemeListesiTests: XCTestCase {
         XCTAssertEqual(k[0].miktar, 1250.5)
     }
 }
+
+final class HalihazirAltyapiTests: XCTestCase {
+    let kare: [Kesim.N2] = [(0, 0), (4, 0), (4, 3), (0, 3)]
+
+    func testEgimVeSuYonu() {
+        // v arttıkça 2 cm/m yükselir → %2 eğim, su v'nin azaldığı yöne (P1–P2 kenarına) akar
+        guard let a = Arazi.analiz(sinir: kare, kot: { _, v in 0.02 * v }) else { return XCTFail() }
+        XCTAssertEqual(a.egimYuzde, 2, accuracy: 0.05)
+        XCTAssertEqual(a.akis!.y, -1, accuracy: 0.01)
+        XCTAssertEqual(a.enAlcakKenar, 0)
+        XCTAssertEqual(a.enYuksek - a.enAlcak, 0.06, accuracy: 0.001)
+        // Düz zemin: akış yok
+        XCTAssertNil(Arazi.analiz(sinir: kare, kot: { _, _ in 0 })?.akis)
+    }
+
+    func testAltyapiMetraji() {
+        let sert = Altyapi.Parca(zemin: .sert, cokgen: [(0, 0), (4, 0), (4, 1.5), (0, 1.5)], alan: 6)
+        let cim = Altyapi.Parca(zemin: .cim, cokgen: [(0, 1.5), (4, 1.5), (4, 3), (0, 3)], alan: 6)
+        let a = Arazi.analiz(sinir: kare, kot: { _, v in 0.02 * v })
+        let s = Altyapi.hesapla(sinir: kare, bolgeler: [sert, cim], lambalar: [(0.5, 0.5), (3.5, 0.5), (2, 2.5)], analiz: a, ayar: .init())
+        func m(_ ad: String) -> Double? { s.kalemler.first { $0.ad.hasPrefix(ad) }?.miktar }
+        XCTAssertEqual(m("Stabilize")!, 0.9, accuracy: 1e-9)
+        XCTAssertEqual(m("Kum")!, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(m("Bitkisel toprak (çim")!, 0.6, accuracy: 1e-9)
+        XCTAssertEqual(m("Izgaralı drenaj")!, 4, accuracy: 1e-9)
+        XCTAssertEqual(s.drenajHatti.count, 2)
+        XCTAssertGreaterThanOrEqual(s.sprinkler.count, 2)
+        XCTAssertTrue(s.sprinkler.allSatisfy { Bolge.icinde($0, cim.cokgen) })
+        XCTAssertNotNil(m("Yer altı aydınlatma"))
+        // Kapatılan iş metraja girmez
+        let k = Altyapi.hesapla(sinir: kare, bolgeler: [sert], lambalar: [], analiz: a, ayar: .init(zeminHazirligi: false, drenaj: false, sulama: false, aydinlatma: false))
+        XCTAssertTrue(k.kalemler.isEmpty)
+    }
+
+    func testKatmanliDXF() {
+        let plan = Plan(sinir: [("P1", Nokta(0, 0, 0)), ("P2", Nokta(4, 0, 0)), ("P3", Nokta(4, 0, -3)), ("P4", Nokta(0, 0, -3))],
+                        kotNoktalari: [], sifir: nil, kapali: true)
+        var ek = DXF.Ek()
+        ek.mevcut = [(ad: "Ağaç", noktalar: [(1, 1)])]
+        ek.bolgeler = [(ad: "Rulo çim", cokgen: [(0, 0), (2, 0), (2, 2)], alan: 2)]
+        ek.altyapi = Altyapi.hesapla(sinir: [(0, 0), (4, 0), (4, 3), (0, 3)], bolgeler: [], lambalar: [(1, 1), (2, 2)], analiz: nil, ayar: .init())
+        let d = DXF.katmanli(plan, baslik: "Deneme", ek: ek)
+        for k in ["HALIHAZIR_SINIR", "HALIHAZIR_KOT", "HALIHAZIR_MEVCUT", "PROJE_ZEMIN", "ALTYAPI_AYDINLATMA"] { XCTAssertTrue(d.contains(k), k) }
+        XCTAssertTrue(d.hasSuffix("EOF\n"))
+    }
+}
