@@ -1,3 +1,4 @@
+import AlanCekirdek
 import SwiftUI
 import UIKit
 
