@@ -10,7 +10,17 @@ import SwiftUI
 final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var durum: String = String(localized: "Hazırlanıyor…")
     @Published private(set) var hazir = false
-    @Published var konseptGorunur = true { didSet { zemin.isEnabled = konseptGorunur; objeler.isEnabled = konseptGorunur } }
+    @Published var konseptGorunur = true { didSet { gorunurlukUygula() } }
+    /// ChatGPT görselini zemine yansıt (eski yöntem). Tasarım bölgesi varsa varsayılan kapalı.
+    @Published var yansitma = true { didSet { gorunurlukUygula() } }
+    /// Sahada bölge çizimi: nil değilse çizim sürüyor (köşeler, kayıt koordinatında).
+    @Published private(set) var bolgeCizim: [SIMD3<Float>]?
+    /// Fotoğraf noktası (önce/sonra): seçilen fotoğraf, yön tarifi ve hizada mı.
+    @Published private(set) var fotoNoktasi: String?
+    @Published private(set) var fotoRehber = ""
+    @Published private(set) var fotoHizali = false
+    @Published private(set) var fotoKonsept: UIImage?
+    @Published private(set) var bolgeVar = false
     @Published var opaklik: Double = 1 { didSet { opaklikUygula() } }
     @Published var vCevir = UserDefaults.standard.bool(forKey: "dokuVCevir") {
         didSet { UserDefaults.standard.set(vCevir, forKey: "dokuVCevir"); if yuklendi { zeminiKur() } }
@@ -36,6 +46,9 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     private let kok = AnchorEntity(world: .zero)
     private let zemin = Entity()
     private let objeler = Entity()
+    private let bolgeKatmani = Entity()
+    private let cizimKatmani = Entity()
+    private let fotoIsareti = Entity()
     private var haritaVar = false
     private var yuklendi = false
     private var relokalizeGoruldu = false
@@ -66,7 +79,10 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         arView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dokun(_:))))
         arView.scene.addAnchor(kok)
         kok.addChild(zemin)
+        kok.addChild(bolgeKatmani)
         kok.addChild(objeler)
+        kok.addChild(cizimKatmani)
+        kok.addChild(fotoIsareti)
         guncellemeAbonesi = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] e in
             self?.cesmeler.values.forEach { $0.guncelle(Float(e.deltaTime)) }
         }
@@ -130,6 +146,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
 
     // Çeşmeye el ile dokunma: yalnız sahada çeşme varsa, saniyede ~6 kare.
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        if fotoNoktasi != nil { fotoRehberGuncelle(frame) }
         guard !cesmeler.isEmpty, konseptGorunur else { return }
         el.isle(frame, gorunum: arView) { [weak self] uclar in
             guard let self else { return }
@@ -168,7 +185,10 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         guard let k = try? Depo.oku(klasor) else { durum = String(localized: "Ölçüm okunamadı."); return }
         kayit = k
         zeminKotu = YerelIDW(k.sinir + (k.kotNoktalari ?? []).map { Nokta($0.x, $0.y, $0.z) } + (k.otoKotlar ?? []).map { Nokta($0[0], $0[1], $0[2]) })
-        let parca = zeminiKur()
+        bolgeVar = !(k.bolgeler ?? []).isEmpty
+        yansitma = !bolgeVar
+        bolgeleriKur()
+        let parca = zeminiKur() + (k.bolgeler?.count ?? 0)
         var yuklenemeyen: [String] = []
         for o in k.objeler ?? [] {
             if let e = Kutuphane.varlik(o) { objeyiSahneyeKoy(e, o) } else { yuklenemeyen.append(Kutuphane.oge(o.tur)?.ad ?? o.tur) }
@@ -347,6 +367,143 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
             mal.blending = .transparent(opacity: .init(floatLiteral: Float(opaklik)))
             m.model?.materials = [mal]
         }
+        for case let m as ModelEntity in bolgeKatmani.children {
+            guard var mal = m.model?.materials.first as? PhysicallyBasedMaterial else { continue }
+            mal.blending = opaklik > 0.99 ? .opaque : .transparent(opacity: .init(floatLiteral: Float(opaklik)))
+            m.model?.materials = [mal]
+        }
+    }
+
+    private func gorunurlukUygula() {
+        zemin.isEnabled = konseptGorunur && yansitma
+        bolgeKatmani.isEnabled = konseptGorunur
+        objeler.isEnabled = konseptGorunur
+    }
+
+    // MARK: - Tasarım bölgeleri
+
+    private var bolgeSurumu = 0
+
+    /// Bölgeleri gerçek ölçekte döşer (doku üretimi arka planda).
+    func bolgeleriKur() {
+        guard let k = kayit else { return }
+        bolgeSurumu += 1
+        let surum = bolgeSurumu
+        Task.detached { [weak self] in
+            let parcalar = BolgeKatmani.parcalar(k)
+            await MainActor.run {
+                guard let self, surum == self.bolgeSurumu else { return }
+                self.bolgeKatmani.children.removeAll()
+                for p in parcalar { if let e = BolgeKatmani.varlik(p) { self.bolgeKatmani.addChild(e) } }
+                self.opaklikUygula()
+            }
+        }
+    }
+
+    func bolgeCizimBaslat() {
+        bolgeCizim = []
+        secili = nil; seciliAd = nil
+        durum = String(localized: "Bölge çiz: ekranın ortasını köşeye getir, \"Köşe ekle\"ye bas.")
+    }
+
+    func bolgeKoseEkle() {
+        guard var l = bolgeCizim else { return }
+        let orta = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
+        guard let i = arView.raycast(from: orta, allowing: .estimatedPlane, alignment: .horizontal).first else {
+            durum = String(localized: "Zemin bulunamadı; telefonu zemine doğru eğ.")
+            return
+        }
+        let w = i.worldTransform.columns.3
+        var p = kok.convert(position: SIMD3<Float>(w.x, w.y, w.z), from: nil)
+        if let z = zeminKotu { p.y = Float(z.deger(Double(p.x), Double(p.z))) }
+        l.append(p)
+        bolgeCizim = l
+        cizimiGoster()
+    }
+
+    func bolgeGeriAl() {
+        guard var l = bolgeCizim, !l.isEmpty else { return }
+        l.removeLast()
+        bolgeCizim = l
+        cizimiGoster()
+    }
+
+    func bolgeCizimIptal() {
+        bolgeCizim = nil
+        cizimKatmani.children.removeAll()
+    }
+
+    func bolgeBitir(malzeme: String) {
+        guard let l = bolgeCizim, l.count >= 3, var k = kayit else { return }
+        let b = OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: malzeme, noktalar: l.map { [Double($0.x), Double($0.z)] })
+        k.bolgeler = (k.bolgeler ?? []) + [b]
+        kayit = k
+        try? Depo.kaydet(k, klasor: klasor)
+        bolgeCizimIptal()
+        bolgeVar = true
+        bolgeleriKur()
+        durum = String(localized: "Bölge eklendi. Ebat, renk ve bordürü Tasarım ekranından değiştirebilirsin.")
+    }
+
+    private func cizimiGoster() {
+        cizimKatmani.children.removeAll()
+        guard let l = bolgeCizim else { return }
+        for (i, p) in l.enumerated() {
+            let k = ARAraclari.kure(.systemOrange, yaricap: 0.03)
+            k.position = p + [0, 0.02, 0]
+            cizimKatmani.addChild(k)
+            if i > 0 { cizimKatmani.addChild(ARAraclari.cizgi(l[i - 1] + [0, 0.02, 0], p + [0, 0.02, 0], renk: .systemOrange)) }
+        }
+        if l.count >= 3 { cizimKatmani.addChild(ARAraclari.cizgi(l.last! + [0, 0.02, 0], l[0] + [0, 0.02, 0], renk: .systemYellow)) }
+    }
+
+    // MARK: - Fotoğraf noktası (önce / sonra)
+
+    var konseptliFotolar: [String] { (kayit?.konseptler ?? []).map(\.foto) }
+
+    func fotoNoktasiAc(_ ad: String?) {
+        fotoNoktasi = ad
+        fotoIsareti.children.removeAll()
+        fotoHizali = false
+        guard let ad, let k = kayit, let f = k.fotograflar?.first(where: { $0.ad == ad }),
+              let kons = k.konseptler?.first(where: { $0.foto == ad }) else { fotoKonsept = nil; return }
+        fotoKonsept = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)
+        // Fotoğrafın çekildiği yere yeşil direk
+        let x = Float(f.kameraDunya[12]), zz = Float(f.kameraDunya[14])
+        let y = zeminKotu.map { Float($0.deger(Double(x), Double(zz))) } ?? Float(f.kameraDunya[13]) - 1.4
+        let direk = ModelEntity(mesh: .generateCylinder(height: 1.2, radius: 0.025), materials: [UnlitMaterial(color: .systemGreen)])
+        direk.position = [x, y + 0.6, zz]
+        let halka = ModelEntity(mesh: .generateCylinder(height: 0.01, radius: 0.3), materials: [UnlitMaterial(color: UIColor.systemGreen.withAlphaComponent(0.5))])
+        halka.position = [x, y + 0.01, zz]
+        fotoIsareti.addChild(direk)
+        fotoIsareti.addChild(halka)
+    }
+
+    private var sonRehber = Date.distantPast
+
+    private func fotoRehberGuncelle(_ kare: ARFrame) {
+        guard Date().timeIntervalSince(sonRehber) > 0.2, let ad = fotoNoktasi, let f = kayit?.fotograflar?.first(where: { $0.ad == ad }) else { return }
+        sonRehber = Date()
+        let t = kare.camera.transform
+        let p = kok.convert(position: SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z), from: nil)
+        let hedef = SIMD3<Float>(Float(f.kameraDunya[12]), Float(f.kameraDunya[13]), Float(f.kameraDunya[14]))
+        let fark = hedef - p
+        let yatay = (fark.x * fark.x + fark.z * fark.z).squareRoot()
+        // Bakış yönleri (kameranın -Z ekseni), yatayda açı farkı
+        let simdi = -SIMD2<Float>(t.columns.2.x, t.columns.2.z)
+        let foto = -SIMD2<Float>(Float(f.kameraDunya[8]), Float(f.kameraDunya[10]))
+        let aci = atan2(simdi.x * foto.y - simdi.y * foto.x, simdi.x * foto.x + simdi.y * foto.y) * 180 / .pi
+        let boy = fark.y
+        fotoHizali = yatay < 0.4 && abs(aci) < 12 && abs(boy) < 0.3
+        if fotoHizali {
+            fotoRehber = String(localized: "Fotoğraf noktasındasın: önce / sonra için kaydırıcıyı kullan.")
+        } else if yatay >= 0.4 {
+            fotoRehber = String(format: String(localized: "Yeşil direğe yürü: %.1f m"), yatay)
+        } else if abs(aci) >= 12 {
+            fotoRehber = aci > 0 ? String(localized: "Biraz sola dön") : String(localized: "Biraz sağa dön")
+        } else {
+            fotoRehber = boy > 0 ? String(localized: "Telefonu biraz yukarı kaldır") : String(localized: "Telefonu biraz indir")
+        }
     }
 }
 
@@ -354,8 +511,36 @@ struct SahaGosterimi: View {
     @StateObject private var m: GosterimModeli
     @Environment(\.dismiss) private var kapat
     @State private var ekleAcik = false
+    @State private var bolgeMalzemeAcik = false
+    @State private var fotoOpak = 0.0
 
     init(klasor: URL) { _m = StateObject(wrappedValue: GosterimModeli(klasor: klasor)) }
+
+    /// Fotoğraf noktası: yön tarifi; noktaya gelince konsept görseli kaydırıcıyla açılır.
+    private var fotoKatmani: some View {
+        VStack {
+            Spacer()
+            VStack(spacing: 8) {
+                Text(m.fotoRehber).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+                if m.fotoHizali {
+                    HStack {
+                        Text("Önce").font(.caption)
+                        Slider(value: $fotoOpak, in: 0...1)
+                        Text("Sonra").font(.caption)
+                    }
+                }
+                HStack {
+                    Button { m.kaydiBaslat() } label: { Label("Kaydet", systemImage: "record.circle").font(.footnote) }
+                        .buttonStyle(.bordered)
+                    Spacer()
+                    Button("Çık") { m.fotoNoktasiAc(nil) }.buttonStyle(.borderedProminent)
+                }
+            }
+            .padding(12)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .padding()
+        }
+    }
 
     /// Kayıt sırasında ekranda yalnız önce/sonra ve durdur düğmeleri kalır (videoya az şey girer).
     private var kayitKatmani: some View {
@@ -376,8 +561,12 @@ struct SahaGosterimi: View {
     var body: some View {
         ZStack {
             ARKap(arView: m.arView).ignoresSafeArea()
-            if m.hazir && !m.kayitta { Nisangah(bulundu: true).opacity(0.7) } // "+" ile eklenen obje buraya konur
-            if m.kayitta { kayitKatmani } else {
+            if m.fotoHizali, let img = m.fotoKonsept {
+                // Fotoğraf noktasında: konsept görseli canlı kameranın üstünde (önce / sonra)
+                Image(uiImage: img).resizable().scaledToFill().ignoresSafeArea().opacity(fotoOpak).allowsHitTesting(false)
+            }
+            if m.hazir && !m.kayitta && m.fotoNoktasi == nil { Nisangah(bulundu: true).opacity(0.7) } // "+" ile eklenen obje buraya konur
+            if m.kayitta { kayitKatmani } else if m.fotoNoktasi != nil { fotoKatmani } else {
             VStack(spacing: 10) {
                 HStack {
                     Button { kapat() } label: {
@@ -391,8 +580,36 @@ struct SahaGosterimi: View {
                     .padding(8)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
                 Spacer()
-                if m.hazir {
+                if m.hazir, let cizim = m.bolgeCizim {
+                    VStack(spacing: 10) {
+                        Text("Bölge çiziliyor: \(cizim.count) köşe").font(.footnote.weight(.semibold))
+                        Button { m.bolgeKoseEkle() } label: {
+                            Label("Köşe ekle (ekran ortası)", systemImage: "plus.viewfinder").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        HStack {
+                            Button("Geri al") { m.bolgeGeriAl() }.disabled(cizim.isEmpty)
+                            Spacer()
+                            Button("İptal", role: .cancel) { m.bolgeCizimIptal() }
+                            Spacer()
+                            Button("Bitti") { bolgeMalzemeAcik = true }.bold().disabled(cizim.count < 3)
+                        }
+                    }
+                    .padding(12)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                } else if m.hazir {
                     VStack(spacing: 8) {
+                        HStack(spacing: 10) {
+                            Button { m.bolgeCizimBaslat() } label: { Label("Bölge çiz", systemImage: "pencil.and.outline").font(.footnote) }
+                                .buttonStyle(.bordered)
+                            if !m.konseptliFotolar.isEmpty {
+                                Menu {
+                                    ForEach(m.konseptliFotolar, id: \.self) { f in Button(f) { fotoOpak = 0; m.fotoNoktasiAc(f) } }
+                                } label: { Label("Fotoğraf noktası", systemImage: "photo.on.rectangle").font(.footnote) }
+                                .buttonStyle(.bordered)
+                            }
+                            Spacer()
+                        }
                         HStack {
                             if let ad = m.seciliAd {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -422,6 +639,9 @@ struct SahaGosterimi: View {
                         }
                         DisclosureGroup("Görünüm: gece, büyüme") {
                             Toggle("Gece görünümü (lambalar yanar)", isOn: $m.gece).font(.footnote)
+                            if !m.konseptliFotolar.isEmpty {
+                                Toggle("ChatGPT görselini zemine yansıt", isOn: $m.yansitma).font(.footnote)
+                            }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(m.yil == 0 ? "Bitkiler: dikim günü" : "Bitkiler: \(Int(m.yil)) yıl sonra (tahmini)").font(.footnote)
                                 Slider(value: $m.yil, in: 0...5, step: 1)
@@ -452,6 +672,9 @@ struct SahaGosterimi: View {
         .alert("Bilgi", isPresented: Binding(get: { m.uyari != nil }, set: { if !$0 { m.uyari = nil } })) {
             Button("Tamam", role: .cancel) {}
         } message: { Text(m.uyari ?? "") }
+        .sheet(isPresented: $bolgeMalzemeAcik) {
+            MalzemeSecici { malz in bolgeMalzemeAcik = false; m.bolgeBitir(malzeme: malz.id) }
+        }
         .sheet(isPresented: $ekleAcik) {
             ObjeSecici(proje: m.proje) { tur, boy in m.ekle(tur: tur, boy: boy) }
         }

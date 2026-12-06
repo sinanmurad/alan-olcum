@@ -71,6 +71,23 @@ struct OlcumDetay: View {
                         }
                     }
                 }
+                if k.kapali {
+                    Section {
+                        NavigationLink { BolgeEditoru(klasor: klasor) } label: {
+                            Label("Tasarla: karo, çim, çakıl, yatak…", systemImage: "square.on.square.dashed").font(.headline).foregroundStyle(.green)
+                        }
+                        if !(k.bolgeler ?? []).isEmpty {
+                            Text("\(k.bolgeler!.count) bölge tasarlandı").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        NavigationLink { SahaGosterimi(klasor: klasor) } label: {
+                            Label("Sahada göster (AR)", systemImage: "arkit").font(.headline).foregroundStyle(.green)
+                        }
+                    } header: {
+                        Text("Tasarım")
+                    } footer: {
+                        Text("Planın üstünde bölgeleri çiz, malzemesini seç (karo ebatı, renk, bordür, yükseltme). Sahada göster'de gerçek ölçüsünde döşenmiş görürsün; metraj ve teklif bölgelerden kesin çıkar.")
+                    }
+                }
                 Section {
                     let fotolar = k.fotograflar ?? []
                     if fotolar.isEmpty {
@@ -95,11 +112,6 @@ struct OlcumDetay: View {
                             Label("Fotoğraf ekle (sahada)", systemImage: "camera.badge.ellipsis")
                         }
                     }
-                    if !(k.konseptler ?? []).isEmpty || !(k.objeler ?? []).isEmpty {
-                        NavigationLink { SahaGosterimi(klasor: klasor) } label: {
-                            Label("Sahada göster (AR)", systemImage: "arkit").font(.headline).foregroundStyle(.green)
-                        }
-                    }
                 } header: {
                     Text("Konsept")
                 } footer: {
@@ -116,7 +128,7 @@ struct OlcumDetay: View {
                 Section {
                     Button { pdfPaylas(k) } label: { Label("Kotlu plan (PDF)", systemImage: "doc.richtext") }
                     Button { dxfPaylas(k) } label: { Label("Kotlu plan (DXF, AutoCAD)", systemImage: "square.and.pencil") }
-                    if k.kapali, !(k.konseptler ?? []).isEmpty || !(k.objeler ?? []).isEmpty {
+                    if k.kapali, !(k.konseptler ?? []).isEmpty || !(k.objeler ?? []).isEmpty || !(k.bolgeler ?? []).isEmpty {
                         Menu {
                             Button("Gönder") { usdzPaylas(k, cevir: false) }
                             Button("Zemin dokusu ters göründüyse: çevrilmiş gönder") { usdzPaylas(k, cevir: true) }
@@ -222,8 +234,8 @@ struct OlcumDetay: View {
         usdzHazirlaniyor = true
         let klasor = klasor
         Task.detached {
-            var zeminler: [USDZDisa.Zemin] = []
-            if let ag = ZeminKatmani.ag(k) {
+            var zeminler: [USDZDisa.Zemin] = BolgeKatmani.usdzZeminleri(k)   // tasarım bölgeleri
+            if (k.bolgeler ?? []).isEmpty, let ag = ZeminKatmani.ag(k) {
                 for kons in k.konseptler ?? [] {
                     guard let foto = k.fotograflar?.first(where: { $0.ad == kons.foto }),
                           let ham = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage else { continue }

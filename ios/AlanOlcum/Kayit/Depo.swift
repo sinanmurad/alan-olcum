@@ -67,6 +67,19 @@ struct OlcumKaydi: Codable {
         var konseptKonumu: [Double]? = nil
     }
 
+    /// Tasarım bölgesi: planda çizilen alan + malzemesi. Köşeler dünya [x, z] (ölçümle aynı koordinat).
+    /// Listede sonra gelen bölge öncekinin üstünde görünür.
+    struct KayitliBolge: Codable, Identifiable {
+        var id: String
+        var malzeme: String
+        var noktalar: [[Double]]
+        var ebatCm: [Double]? = nil      // karo/plak için [en, boy]
+        var renk: String? = nil          // malzemenin renk seçeneği
+        var yukseklik: Double? = nil     // yükseltilmiş yatak / basamak (m); nil = zemin seviyesi
+        var bordur: String? = nil        // kenar bordürü malzemesi (nil = yok)
+        var ad: String? = nil
+    }
+
     static func durumMetni(_ d: Dogrulama) -> String {
         switch d {
         case .dogrulandi: return "dogrulandi"
@@ -100,6 +113,8 @@ struct OlcumKaydi: Codable {
     var proje: String? = nil
     /// Köşe payı (m): köşeler bu kadar içeriden işaretlendi; sınır çıktılarda dışa kaydırılır.
     var kosePayi: Double? = nil
+    /// Tasarım bölgeleri (karo, çim, çakıl…).
+    var bolgeler: [KayitliBolge]? = nil
     var koordinat = "ARKit dünya: metre, Y yukarı"
 }
 
