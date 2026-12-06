@@ -16,8 +16,13 @@ enum BolgeKatmani {
     }
 
     /// Kaydın zemin yüksekliği fonksiyonu (sınır + elle + otomatik kotlar, ters mesafe ağırlıklı).
+    /// Zemin kilidiyle ölçülmüş eski kayıtlarda köşe yükseklikleri ilk noktaya sabitlendiği için (eğimde yanlış)
+    /// otomatik kot varsa köşeler yükseklik yüzeyine katılmaz.
     static func zemin(_ k: OlcumKaydi) -> YerelIDW {
-        YerelIDW(k.sinir + (k.kotNoktalari ?? []).map { Nokta($0.x, $0.y, $0.z) } + (k.otoKotlar ?? []).map { Nokta($0[0], $0[1], $0[2]) })
+        let oto = (k.otoKotlar ?? []).filter { $0.count == 3 }.map { Nokta($0[0], $0[1], $0[2]) }
+        let elle = (k.kotNoktalari ?? []).map { Nokta($0.x, $0.y, $0.z) }
+        let koseler = (k.zeminKilidi == true && oto.count >= 4) ? [] : k.sinir
+        return YerelIDW(koseler + elle + oto)
     }
 
     static func parcalar(_ k: OlcumKaydi) -> [Parca] {
@@ -29,7 +34,9 @@ enum BolgeKatmani {
             let plan = b.noktalar.filter { $0.count == 2 }.map { eksen.plana($0[0], $0[1]) }
             guard plan.count >= 3 else { continue }
             let m = Malzemeler.malzeme(b.malzeme)
-            guard let (img, aralik) = DokuUretici.gorsel(m, ebat: b.ebatCm, renk: b.renk) else { continue }
+            // Doku yüklenemezse bölge düz gri döşenir (atlanmaz).
+            guard let (img, aralik) = DokuUretici.gorsel(m, ebat: b.ebatCm, renk: b.renk)
+                    ?? DokuUretici.duz((0.6, 0.6, 0.6)).map({ ($0, (1.0, 1.0)) }) else { continue }
             let yuksek = max(0, b.yukseklik ?? 0)
             let kaldir = 0.006 + 0.002 * Double(sira) + yuksek   // üst üste binen bölgeler titreşmesin
             let ag = Bolge.ag(cokgen: plan, eksen: eksen, doku: aralik) { x, zz in z.deger(x, zz) + kaldir }

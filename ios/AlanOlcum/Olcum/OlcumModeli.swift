@@ -375,10 +375,18 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
                    Double(ham.y - zy) > Zemin.engelEsigi {
                     yeniEngel = true // nişangâh zemine değil önündeki bir şeye (duvar, mobilya) ya da yükselen zemine bakıyor
                 }
-                // Zemin kilit düzleminden aşağıdaysa (çukur, eğim aşağı) gerçek yüzey kullanılır: zeminin altında engel olamaz.
-                if let yatay = ARAraclari.ortadanIsin(arView, hizalama: .horizontal), Double(zy - yatay.y) > Zemin.esikAlcalma {
-                    nisan = yatay
-                    yeniAlcalma = true
+                // Gerçek yatay zemin bulunduysa ve kilit düzleminden en çok 35 cm aşağı/yukarıdaysa (eğim, yükselen
+                // ya da alçalan bahçe) o kullanılır: kilit düzlemi yükselen zemini "delip" köşeyi uzağa ve aşağı koymasın.
+                // Daha yüksek yatay yüzeyler (masa, saksı, duvar üstü) reddedilir; o zaman kilit düzlemi kullanılır.
+                if let yatay = ARAraclari.ortadanIsin(arView, hizalama: .horizontal) {
+                    let fark = Double(yatay.y - zy)
+                    if fark < -Zemin.esikAlcalma {
+                        nisan = yatay
+                        yeniAlcalma = true
+                    } else if abs(fark) <= Zemin.egimSiniri {
+                        nisan = yatay
+                        yeniEngel = false
+                    }
                 }
             } else {
                 // Eğimli arazi: önce yatay yüzey, yoksa (eğimde) herhangi bir yüzey.

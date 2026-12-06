@@ -98,7 +98,7 @@ enum Malzemeler {
         .init(id: "dere_tasi", ad: String(localized: "Dere taşı"), grup: .cakil, doku: "dere_tasi", aralik: 1),
         .init(id: "micir", ad: String(localized: "Mıcır"), grup: .cakil, doku: "micir", aralik: 1),
         .init(id: "kum", ad: String(localized: "Kum"), grup: .cakil, doku: "kum", aralik: 3),
-        .init(id: "deck_mese", ad: String(localized: "Ahşap deck (meşe)"), grup: .ahsap, doku: "deck_mese", aralik: 1),
+        .init(id: "deck_mese", ad: String(localized: "Ahşap deck (meşe)"), grup: .ahsap, doku: "deck_mese", aralik: 1.2),
         .init(id: "deck_koyu", ad: String(localized: "Ahşap deck (koyu)"), grup: .ahsap, doku: "deck_koyu", aralik: 1),
         .init(id: "beton", ad: String(localized: "Beton"), grup: .beton, doku: "beton", aralik: 2,
               renkler: [.init(ad: String(localized: "Gri"), ton: (1.3, 1.3, 1.3)),

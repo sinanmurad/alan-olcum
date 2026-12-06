@@ -37,3 +37,7 @@ jobs:
           echo "usdz sayısı: $n"; ls "$APP"/*.usdz
           test "$n" -ge 12
           ls "$APP"/*.wav
+          for d in $(grep -o 'doku: "[a-z_]*"' ios/AlanOlcum/Tasarim/Malzemeler.swift | cut -d'"' -f2 | sort -u); do
+            test -f "$APP/$d.jpg" || { echo "EKSİK DOKU: $d.jpg"; exit 1; }
+          done
+          echo "Tüm malzeme dokuları uygulamada"

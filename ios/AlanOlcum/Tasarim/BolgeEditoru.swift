@@ -55,7 +55,7 @@ struct BolgeEditoru: View {
             ToolbarItem(placement: .topBarTrailing) { ekleMenusu }
         }
         .onAppear { kayit = try? Depo.oku(klasor) }
-        .task(id: alanAnahtari) { await alanlariHesapla() }
+        .task(id: suruklenen == nil ? alanAnahtari : "surukleniyor") { if suruklenen == nil { await alanlariHesapla() } }
         .sheet(isPresented: $malzemeAcik) {
             MalzemeSecici { m in
                 sonMalzeme = m.id

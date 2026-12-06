@@ -22,7 +22,7 @@ KAYNAKLAR = {
     "micir": ("JustKoshi/UKSW_Tower_Defense_gr4", "204df2663f4a34dc6c84d33ed9f99f7367aca45a", "Resources/Towers/Stone/Gravel040_1K-JPG_Color.jpg"),
     "dere_tasi": ("sphynx-owner/parallax-mapping", "9804bb40d0f60f5b17ed951ba410a829f4fcadf8", "ganges_river_pebbles_diff_1k.jpg"),
     "beton": ("darkyboys/Drunk-Driving-Simulator", "f342aca7a3d0c381929efdc6cad6d09c42437cef", "assets/materials/raw/polyhaven/concrete floor/concrete_floor_worn_001_diff_1k.png"),
-    "deck_mese": ("darkyboys/redtain", "642f96dee0b26b019f276733477a475aa0faec0f", "assets/textures/Oak Wood Planks/1k/textures/oak_wood_planks_diff_1k.png"),
+    "deck_mese": ("khanhpn/catch_dog", "584c4f203666b668811be55ddecc82defea2ee8e", "assets/visual/environment/wood_planks_diff_1k.jpg"),
     "deck_koyu": ("DrAlta/Alfredo_Metatopia_Client", "7a602e27e84778e9bb85131c62e2877b68c243a7", "src/WoodFloor041_1K_Color.jpg"),
     "kilit_parke": ("boku-ilen/landscapelab", "369de06f2acfb4fcbf1df7bd4d14cdb2d4c9954a", "Layers/Renderers/Path/Roads/RoadLanes/Textures/PavingStones092_1K_Color.jpg"),
     "desenli_tas": ("iRadEntertainment/ridiculous_shopping", "afc1f0852d7810ae35684f89734836893a9c240f", "assets/textures/patterned_paving_02_diff_1k.jpg"),

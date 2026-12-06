@@ -184,7 +184,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         yuklendi = true
         guard let k = try? Depo.oku(klasor) else { durum = String(localized: "Ölçüm okunamadı."); return }
         kayit = k
-        zeminKotu = YerelIDW(k.sinir + (k.kotNoktalari ?? []).map { Nokta($0.x, $0.y, $0.z) } + (k.otoKotlar ?? []).map { Nokta($0[0], $0[1], $0[2]) })
+        zeminKotu = BolgeKatmani.zemin(k)
         bolgeVar = !(k.bolgeler ?? []).isEmpty
         yansitma = !bolgeVar
         bolgeleriKur()

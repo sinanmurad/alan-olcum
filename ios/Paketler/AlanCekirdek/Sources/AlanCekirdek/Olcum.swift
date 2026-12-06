@@ -100,6 +100,8 @@ public enum Zemin {
     public static let engelEsigi = 0.10
     /// Gerçek yatay yüzey kilit düzleminin bu kadar altındaysa (çukur, aşağı eğim) onu kullan.
     public static let esikAlcalma = 0.05
+    /// Kilitli zeminde gerçek yatay yüzeyin kabul edildiği en büyük yükseklik farkı (eğimli bahçe).
+    public static let egimSiniri = 0.35
     /// İlk noktaya bu yatay mesafeden yakınsa şekil o noktada kapanır.
     public static let kapanmaEsigi = 0.15
     /// Işının zemine bu mesafeden uzakta değmesi kabul edilmez (yanlış ölçüm riski).
