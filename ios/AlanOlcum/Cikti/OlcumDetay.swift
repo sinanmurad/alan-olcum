@@ -54,6 +54,16 @@ struct OlcumDetay: View {
                     }
                     if k.sifir == nil { Text("Sıfır noktası işaretlenmemiş: P1 ±0.00 sayıldı.").font(.footnote).foregroundStyle(.secondary) }
                 }
+                if let kn = k.kotNoktalari, !kn.isEmpty {
+                    Section {
+                        ForEach(kn, id: \.ad) { n in satir(n.ad, Zemin.kotMetni(n.kot)) }
+                            .onDelete { kotSil($0) }
+                    } header: {
+                        Text("Elle kot noktaları")
+                    } footer: {
+                        Text("Yanlış işaretlenen noktayı (saksı, masa, taş üstüne denk gelen) sola kaydırıp sil. Plan, hafriyat ve sahadaki konsept zemini buna göre yeniden hesaplanır.")
+                    }
+                }
                 if let kenarlar = k.kenarlar, kenarlar.contains(where: { $0.seritM != nil }) {
                     Section("Şeritle doğrulama") {
                         ForEach(kenarlar.filter { $0.seritM != nil }, id: \.ad) { e in
@@ -199,6 +209,12 @@ struct OlcumDetay: View {
         do {
             paylasilan = PaylasimDosyasi(url: try Depo.geciciDosya("\(k.dosyaAdi) plan.pdf", PlanPDF.olustur(k, hedefKot: hedefKot)))
         } catch { hata = error.localizedDescription }
+    }
+
+    private func kotSil(_ i: IndexSet) {
+        guard var k = kayit else { return }
+        k.kotNoktalari?.remove(atOffsets: i)
+        do { try Depo.kaydet(k, klasor: klasor); kayit = k } catch { hata = error.localizedDescription }
     }
 
     /// Konsept dokulu zemin + objeler → tek .usdz (iPhone Quick Look ile uygulamasız açılır).

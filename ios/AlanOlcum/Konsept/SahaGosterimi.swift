@@ -77,23 +77,32 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) { zeminDenetle(anchors) }
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) { zeminDenetle(anchors) }
 
+    private var zeminAdaylari: [UUID: (alan: Float, merkez: SIMD3<Float>)] = [:]
+    private var hazirZamani: Date?
+
+    /// Ayak altındaki gerçek zemin düzlemlerini 3 sn toplar; en büyüğüne göre katmanın yüksekliğini bir kez düzeltir.
+    /// Saksı, masa gibi yüzeyler (kameradan 1,1 m'den az aşağıda) ve alan dışı düzlemler sayılmaz; 60 cm'den büyük fark uygulanmaz.
     private func zeminDenetle(_ anchors: [ARAnchor]) {
         guard hazir, !yukseklikDuzeltildi, let kamera = session_kameraY() else { return }
+        if hazirZamani == nil { hazirZamani = Date() }
         for case let d as ARPlaneAnchor in anchors where d.alignment == .horizontal {
             let alan = d.planeExtent.width * d.planeExtent.height
-            let merkez = d.transform * SIMD4<Float>(d.center.x, d.center.y, d.center.z, 1)
-            guard alan > 0.6, merkez.y < kamera - 0.9 else { continue }  // masa vb. değil, ayak altındaki zemin
-            // Yalnız ölçülen alanın içindeki zemin (kapı içi, merdiven gibi başka kotlar karışmasın)
-            let yerel = kok.convert(position: SIMD3<Float>(merkez.x, merkez.y, merkez.z), from: nil)
-            guard let sinir = kayit?.sinir, ZeminAgi.icinde(Double(yerel.x), Double(yerel.z), sinir) else { continue }
-            if let fark = yukseklikFarki(SIMD3<Float>(merkez.x, merkez.y, merkez.z)), abs(fark) > 0.08 {
-                kok.position.y += fark
-                yukseklikDuzeltildi = true
-                durum = String(localized: "Saha tanındı. Zemin yüksekliği düzeltildi:") + String(format: " %+.0f cm", fark * 100)
-            } else {
-                yukseklikDuzeltildi = true // tutarlı; dokunma
-            }
-            return
+            let m4 = d.transform * SIMD4<Float>(d.center.x, d.center.y, d.center.z, 1)
+            let merkez = SIMD3<Float>(m4.x, m4.y, m4.z)
+            let yerel = kok.convert(position: merkez, from: nil)
+            guard alan > 1.0, merkez.y < kamera - 1.1, let sinir = kayit?.sinir,
+                  ZeminAgi.icinde(Double(yerel.x), Double(yerel.z), sinir) else { zeminAdaylari[d.identifier] = nil; continue }
+            zeminAdaylari[d.identifier] = (alan, merkez)
+        }
+        guard let t = hazirZamani, Date().timeIntervalSince(t) > 3,
+              let enIyi = zeminAdaylari.values.max(by: { $0.alan < $1.alan }),
+              let fark = yukseklikFarki(enIyi.merkez) else { return }
+        yukseklikDuzeltildi = true
+        if abs(fark) > 0.6 {
+            durum = String(localized: "Saha tanındı. Zemin yüksekliği şüpheli; gerekirse \"Sorun giderme → Zemine oturt\".")
+        } else if abs(fark) > 0.05 {
+            kok.position.y += fark
+            durum = String(localized: "Saha tanındı. Zemin yüksekliği düzeltildi:") + String(format: " %+.0f cm", fark * 100)
         }
     }
 
