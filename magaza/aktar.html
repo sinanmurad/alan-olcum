@@ -5,7 +5,7 @@
   const dil = new URLSearchParams(location.search).get('dil') || 'tr';
   const dosyalar = [];
   for (let i = 1; i <= 6; i++) {
-    const r = await fetch(`${dil}_${i}.png?v=4`);
+    const r = await fetch(`${dil}_${i}.png?v=5`);
     dosyalar.push({ ad: `${dil}_${i}.png`, veri: await r.arrayBuffer() });
   }
   hedef.postMessage({ tur: 'magaza', dil, dosyalar }, '*', dosyalar.map(d => d.veri));
