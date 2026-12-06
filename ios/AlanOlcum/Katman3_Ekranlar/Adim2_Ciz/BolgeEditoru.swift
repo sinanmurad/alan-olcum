@@ -378,12 +378,19 @@ struct BolgeEditoru: View {
         var sonuc = await Task.detached {
             BolgeEditoru.oneriler(k: k, gorsel: img) { p in H.uygula(p).map { ($0.x, $0.y) } }
         }.value
-        // GPT listesindeki en büyük yüzey ana zeminin malzemesidir (yapay zekâ "döşeme" der, GPT "traverten" der)
-        let yuzey = (k.gptMalzemeleri ?? []).filter { $0.birim == "m²" }.max { $0.miktar < $1.miktar }
+        // Görselden çıkan her bölge, GPT listesinde aynı türden (sert döşeme / bitkili toprak / çakıl) yüzeyin adını alır:
+        // yapay zekâ "döşeme" der, GPT "traverten" der. Tür tutmazsa görselin tahmini kalır.
+        var yuzeyler = (k.gptMalzemeleri ?? []).filter { $0.birim == "m²" }.sorted { $0.miktar > $1.miktar }
         if sonuc.isEmpty, sinirPlan.count >= 3 {
-            sonuc = [(sinirPlan, Self.malzemeTahmini(yuzey?.ad ?? ""), nil)]
-        } else if let y = yuzey {
-            sonuc[0] = (sonuc[0].0, Self.malzemeTahmini(y.ad), nil)
+            sonuc = [(sinirPlan, Self.malzemeTahmini(yuzeyler.first?.ad ?? ""), nil)]
+        } else {
+            for i in sonuc.indices {
+                let tur = Self.yuzeyTuru(sonuc[i].1)
+                if let j = yuzeyler.firstIndex(where: { Self.yuzeyTuru(Self.malzemeTahmini($0.ad)) == tur }) {
+                    sonuc[i] = (sonuc[i].0, Self.malzemeTahmini(yuzeyler[j].ad), nil)
+                    yuzeyler.remove(at: j)
+                }
+            }
         }
         guard var kk = kayit, let e = eksen, !sonuc.isEmpty else {
             bilgi = String(localized: "Görselde ayırt edilebilir zemin bölgesi bulunamadı. Alan çiz / Yol çiz ile görselin üstünden geç.")
@@ -1023,7 +1030,10 @@ extension BolgeEditoru {
         guard sinir.count >= 3 else { return [] }
         guard let ornek = PikselOrnekleyici(gorsel, enBoy: 640) else { return [] }
         let harita = Segmentasyon.calistir(gorsel)
-        let h = 0.25
+        // Hücre boyu alana göre: küçük alanda (ör. 4 m²) 25 cm hücre bitki yatağını, çakıl şeridini yutar
+        let alan = Bolge.alan(sinir)
+        let h = min(max(alan.squareRoot() / 40, 0.04), 0.25)
+        let enKucuk = min(0.75, max(0.08, alan * 0.03))      // ayrı bölge sayılacak en küçük yüzey (m²)
         let x0 = sinir.map(\.x).min()!, y0 = sinir.map(\.y).min()!
         let w = Int(((sinir.map(\.x).max()! - x0) / h).rounded(.up)), hh = Int(((sinir.map(\.y).max()! - y0) / h).rounded(.up))
         guard w > 0, hh > 0, w * hh < 400_000 else { return [] }
@@ -1064,16 +1074,25 @@ extension BolgeEditoru {
         }
         let (am, ar) = ayir(anahtarlar[ana])
         var l: [([Bolge.N2], String, String?)] = [(sinir, am, ar)]
-        for (e, n) in sayim.sorted(by: { $0.value > $1.value }) where e != ana && Double(n) * h * h >= 0.75 {
+        for (e, n) in sayim.sorted(by: { $0.value > $1.value }) where e != ana && Double(n) * h * h >= enKucuk {
             var hucre = Set<[Int]>()
             for idx in etiket.indices where etiket[idx] == e { hucre.insert([idx % w, idx / w]) }
             let (m, r) = ayir(anahtarlar[e])
-            for c in Bolge.hucrelerdenCokgen(hucre, h: h) where Bolge.alan(c) >= 0.75 {
-                let p = Bolge.sadelestir(c.map { (x0 + $0.x, y0 + $0.y) }, tolerans: 0.22)
+            for c in Bolge.hucrelerdenCokgen(hucre, h: h) where Bolge.alan(c) >= enKucuk {
+                let p = Bolge.sadelestir(c.map { (x0 + $0.x, y0 + $0.y) }, tolerans: h * 0.9)
                 l.append((p, m, r))
             }
         }
         return l
+    }
+
+    /// Yüzey türü: 0 sert döşeme, 1 bitkili toprak / çim, 2 çakıl-kum.
+    static func yuzeyTuru(_ id: String) -> Int {
+        switch id {
+        case "cim_rulo", "malc", "toprak": return 1
+        case "beyaz_cakil", "micir", "kum": return 2
+        default: return 0
+        }
     }
 
     /// Malzeme adından katalog kimliği (GPT listesindeki yüzey adı için).

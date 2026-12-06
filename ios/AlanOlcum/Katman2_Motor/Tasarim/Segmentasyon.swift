@@ -67,7 +67,9 @@ enum Segmentasyon {
         case "gravel": return ("micir", nil)
         case "sand": return ("kum", nil)
         case "floor (wood)": return ("deck_mese", nil)
-        case "flower", "potted plant": return ("malc", nil)
+        // Bitkili yatak: üstten bakışta toprağı bitki örter (ağaç, çalı, yaprak) → bitki yatağı
+        case "flower", "potted plant", "plant", "plant-other", "bush", "tree", "leaves", "moss", "straw": return ("malc", nil)
+        case "stone", "rock": return ("beyaz_cakil", nil)
         case "pavement", "road", "platform", "rug", "floor (other)", "floor (stone)", "floor (tile)", "floor (marble)": return ("porselen", nil)
         default: return nil
         }
