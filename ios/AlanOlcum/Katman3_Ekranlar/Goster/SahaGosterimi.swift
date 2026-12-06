@@ -74,6 +74,8 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         if ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth) {
             ayar.frameSemantics.insert(.personSegmentationWithDepth)
         }
+        // Sanal katman kamerayla oynarken bulanıklaşmasın (RealityKit varsayılanı hareket bulanıklığı + alan derinliği)
+        arView.renderOptions.insert([.disableMotionBlur, .disableDepthOfField])
         arView.session.delegate = self
         arView.session.run(ayar, options: [.resetTracking, .removeExistingAnchors])
         arView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dokun(_:))))

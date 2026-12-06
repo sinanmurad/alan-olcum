@@ -710,6 +710,8 @@ struct BolgeEditoru: View {
                     Text(String(format: String(localized: "Boy %.2f m"), o.boy)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button { objeBoyu(id, o.boy - 0.1) } label: { Image(systemName: "minus.circle.fill").font(.title2) }
+                Button { objeBoyu(id, o.boy + 0.1) } label: { Image(systemName: "plus.circle.fill").font(.title2) }
                 Button(role: .destructive) { objeSil(id) } label: { Image(systemName: "trash").font(.title3) }
                 Button { seciliObje = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
             }
@@ -727,6 +729,8 @@ struct BolgeEditoru: View {
                             Button { donatiAday = a.id; seciliObje = nil } label: {
                                 VStack(spacing: 2) {
                                     Text(a.ad).font(.footnote.weight(.semibold)).lineLimit(1).frame(maxWidth: 160)
+                                    Text("→ \(Kutuphane.oge(a.tur)?.ad ?? a.tur) · \(String(format: "%.2f m", a.boy))")
+                                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 160)
                                     Text("\(n)/\(a.adet)").font(.caption2.weight(.bold)).monospacedDigit()
                                         .foregroundStyle(n >= a.adet ? Color.green : Color.secondary)
                                 }
@@ -765,6 +769,15 @@ struct BolgeEditoru: View {
         } else {
             return
         }
+        k.objeler = l
+        kayit = k
+        kaydet()
+    }
+
+    private func objeBoyu(_ id: String, _ b: Double) {
+        guard var k = kayit, var l = k.objeler, let i = l.firstIndex(where: { $0.id == id }) else { return }
+        let ust = Kutuphane.oge(l[i].tur)?.enCok ?? 10
+        l[i].boy = (min(max(b, 0.1), ust) * 100).rounded() / 100
         k.objeler = l
         kayit = k
         kaydet()

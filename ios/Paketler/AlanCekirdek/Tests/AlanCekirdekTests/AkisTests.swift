@@ -214,3 +214,23 @@ final class HalihazirAltyapiTests: XCTestCase {
         XCTAssertTrue(d.hasSuffix("EOF\n"))
     }
 }
+
+final class DonatiEslemeTests: XCTestCase {
+    func testGptListesiEslemesi() {
+        let l: [(String, String?)] = [
+            ("Traverten doğal taş plak 40×60 cm", nil), ("Pembe ortanca", "cali"), ("Beyaz ortanca", "cali"),
+            ("Zeytin ağacı (Olea europaea), 100–120 cm", "zeytin"), ("Eğrelti otu", "ph_egrelti"), ("Lavanta", "lavanta"),
+            ("Sarkıcı yeşil bitki", "ph_saksi_bitki_4"), ("Dekoratif bitki saksısı", nil), ("Hasır örgülü bahçe koltuğu", nil),
+            ("Yuvarlak ahşap yan sehpa", nil), ("Dekoratif bahçe feneri", "ph_lamba_2"), ("Dekoratif mum", nil),
+            ("Metal kenar profili", nil), ("Akçaağacı fidanı", "ph_kucuk_agac"), ("Aydınlatma direği", "ph_lamba_1"),
+        ]
+        for (ad, m) in l { XCTAssertEqual(DonatiEsleme.model(ad), m, ad) }
+    }
+    func testYaziliBoy() {
+        XCTAssertEqual(DonatiEsleme.yaziliBoy("Zeytin ağacı (Olea europaea), 100–120 cm") ?? 0, 1.2, accuracy: 1e-9)
+        XCTAssertEqual(DonatiEsleme.yaziliBoy("Servi 1,5 m") ?? 0, 1.5, accuracy: 1e-9)
+        XCTAssertNil(DonatiEsleme.yaziliBoy("Lavanta"))
+        XCTAssertNil(DonatiEsleme.yaziliBoy("Pembe ortanca"))
+        XCTAssertEqual(DonatiEsleme.varsayilanBoy("Dekoratif bahçe feneri", model: "ph_lamba_2"), 0.45)
+    }
+}
