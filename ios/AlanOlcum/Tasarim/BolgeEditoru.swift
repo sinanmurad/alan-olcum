@@ -508,22 +508,29 @@ struct MalzemeSecici: View {
             List {
                 ForEach(Malzeme.Grup.allCases) { g in
                     Section(g.ad) {
-                        ForEach(Malzemeler.hepsi.filter { $0.grup == g }) { m in
-                            Button { sec(m) } label: {
-                                HStack(spacing: 12) {
-                                    Onizleme(m: m).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
-                                    VStack(alignment: .leading) {
-                                        Text(m.ad).foregroundStyle(.primary)
-                                        if let k = m.karo { Text("Ebat seçilebilir: " + k.ebatlar.prefix(4).map { "\(Int($0[0]))×\(Int($0[1]))" }.joined(separator: ", ") + "…").font(.caption).foregroundStyle(.secondary) }
-                                    }
-                                }
-                            }
-                        }
+                        ForEach(Malzemeler.hepsi.filter { $0.grup == g }) { m in satir(m) }
                     }
                 }
             }
             .navigationTitle("Malzeme")
             .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func ebatMetni(_ k: Malzeme.Karo) -> String {
+        let l: [String] = k.ebatlar.prefix(4).map { e in "\(Int(e[0]))×\(Int(e[1]))" }
+        return String(localized: "Ebat seçilebilir:") + " " + l.joined(separator: ", ") + "…"
+    }
+
+    private func satir(_ m: Malzeme) -> some View {
+        Button { sec(m) } label: {
+            HStack(spacing: 12) {
+                Onizleme(m: m).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
+                VStack(alignment: .leading) {
+                    Text(m.ad).foregroundStyle(.primary)
+                    if let k = m.karo { Text(ebatMetni(k)).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
         }
     }
 

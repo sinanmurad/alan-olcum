@@ -471,9 +471,9 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         // Fotoğrafın çekildiği yere yeşil direk
         let x = Float(f.kameraDunya[12]), zz = Float(f.kameraDunya[14])
         let y = zeminKotu.map { Float($0.deger(Double(x), Double(zz))) } ?? Float(f.kameraDunya[13]) - 1.4
-        let direk = ModelEntity(mesh: .generateCylinder(height: 1.2, radius: 0.025), materials: [UnlitMaterial(color: .systemGreen)])
+        let direk = ModelEntity(mesh: .generateBox(size: [0.04, 1.2, 0.04]), materials: [UnlitMaterial(color: .systemGreen)])
         direk.position = [x, y + 0.6, zz]
-        let halka = ModelEntity(mesh: .generateCylinder(height: 0.01, radius: 0.3), materials: [UnlitMaterial(color: UIColor.systemGreen.withAlphaComponent(0.5))])
+        let halka = ModelEntity(mesh: .generateBox(size: [0.6, 0.01, 0.6], cornerRadius: 0.004), materials: [UnlitMaterial(color: UIColor.systemGreen.withAlphaComponent(0.5))])
         halka.position = [x, y + 0.01, zz]
         fotoIsareti.addChild(direk)
         fotoIsareti.addChild(halka)
