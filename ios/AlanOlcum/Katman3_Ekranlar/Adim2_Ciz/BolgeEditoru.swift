@@ -334,6 +334,26 @@ struct BolgeEditoru: View {
         kaydet()
     }
 
+    // MARK: - Otomatik donatı
+
+    private func donatiYerlestir() {
+        guard var k = kayit else { return }
+        let yeni = OtomatikDonati.yerlestir(k)
+        k.objeler = (k.objeler ?? []).filter { !$0.id.hasPrefix(OtomatikDonati.onEk) } + yeni
+        kayit = k
+        kaydet()
+        bilgi = yeni.isEmpty
+            ? String(localized: "Yerleştirilecek uygun bölge bulunamadı (oturma alanı, bitki yatağı, yol ya da büyük çim).")
+            : String(localized: "Yerleştirilen donatı:") + " \(yeni.count). " + String(localized: "Planda yuvarlak işaretler. Metraja adet olarak eklendi; 3B'de ve sahada görünür.")
+    }
+
+    private func donatiKaldir() {
+        guard var k = kayit else { return }
+        k.objeler = (k.objeler ?? []).filter { !$0.id.hasPrefix(OtomatikDonati.onEk) }
+        kayit = k
+        kaydet()
+    }
+
     // MARK: - Kuşbakışı tasarım görseli
 
     private func altligiHazirla() async {
@@ -511,6 +531,19 @@ struct BolgeEditoru: View {
                 ctx.stroke(p, with: .color(Color(red: bd.renk.0, green: bd.renk.1, blue: bd.renk.2)), lineWidth: 3)
             }
             ctx.stroke(p, with: .color(b.id == secili ? .yellow : .black.opacity(0.35)), lineWidth: b.id == secili ? 2.5 : 1)
+        }
+        // Donatı (obje) işaretleri: ağaç/bitki yeşil, aydınlatma sarı, diğerleri kahverengi
+        if let e = eksen {
+            for o in kayit?.objeler ?? [] {
+                let q = d.ekran(e.plana(o.x, o.z))
+                let og = Kutuphane.oge(o.tur)
+                let grup = og?.grup ?? ""
+                let renk: Color = grup == String(localized: "Aydınlatma") ? .yellow
+                    : (grup == String(localized: "Ağaç") || grup == String(localized: "Bitki") ? Color(red: 0.2, green: 0.5, blue: 0.2) : .brown)
+                let r: CGFloat = grup == String(localized: "Ağaç") ? 11 : (grup == String(localized: "Aydınlatma") ? 5 : 7)
+                ctx.fill(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(renk))
+                ctx.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(.white), lineWidth: 1.5)
+            }
         }
         // Bölge etiketleri: ad + m² (üst üste binmesin: çakışırsa aşağı kayar)
         var konan: [CGRect] = []
@@ -738,6 +771,13 @@ struct BolgeEditoru: View {
                 Button { secili = nil; cizim = []; mod = .dikdortgen } label: { Label("Dikdörtgen (2 köşeye dokun)", systemImage: "rectangle") }
                 Button { secili = nil; cizim = []; mod = .daire } label: { Label("Daire (merkeze dokun)", systemImage: "circle") }
                 Button { secili = nil; cizim = []; mod = .serbest } label: { Label("Köşe köşe çiz", systemImage: "scribble") }
+            }
+            Section("Donatı (ağaç, bitki, aydınlatma, masa)") {
+                Button { donatiYerlestir() } label: { Label("Donatıları otomatik yerleştir", systemImage: "tree") }
+                    .disabled(bolgeler.isEmpty)
+                if (kayit?.objeler ?? []).contains(where: { $0.id.hasPrefix(OtomatikDonati.onEk) }) {
+                    Button(role: .destructive) { donatiKaldir() } label: { Label("Otomatik donatıları kaldır", systemImage: "minus.circle") }
+                }
             }
             Section("Tasarım görseli (GPT, kuşbakışı)") {
                 Button { gorselEkle = true } label: {

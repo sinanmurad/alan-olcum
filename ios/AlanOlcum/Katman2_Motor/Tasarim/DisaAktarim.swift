@@ -13,7 +13,10 @@ enum DisaAktarim {
     // MARK: - 3B sahne
 
     /// Bölgeler (eğimli zemin, doku) ve objeler; ışık ve gökyüzü dahil. Merkez yatayda ortada, en alçak zemin y = 0.
-    static func sahne(_ k: OlcumKaydi) -> SCNScene? {
+    static func sahne(_ k: OlcumKaydi) -> SCNScene? { sahneVeKayma(k)?.0 }
+
+    /// Sahne ve dünyadan sahneye kayma (sahne = dünya − kayma). Yürüme, bölgeye gitme ve küçük harita için.
+    static func sahneVeKayma(_ k: OlcumKaydi) -> (SCNScene, SIMD3<Float>)? {
         let zeminler = BolgeKatmani.usdzZeminleri(k)
         let objeler: [USDZDisa.Obje] = (k.objeler ?? []).compactMap { o in
             Bundle.main.url(forResource: Kutuphane.eskiAdlar[o.tur] ?? o.tur, withExtension: "usdz").map {
@@ -21,6 +24,10 @@ enum DisaAktarim {
             }
         }
         guard let s = try? USDZDisa.sahne(zeminler: zeminler, objeler: objeler) else { return nil }
+        let tum = zeminler.flatMap(\.konum) + objeler.map(\.konum)
+        let mn = tum.reduce(SIMD3<Float>(repeating: .greatestFiniteMagnitude)) { simd_min($0, $1) }
+        let mx = tum.reduce(SIMD3<Float>(repeating: -.greatestFiniteMagnitude)) { simd_max($0, $1) }
+        let kayma = SIMD3<Float>((mn.x + mx.x) / 2, mn.y, (mn.z + mx.z) / 2)
         s.rootNode.enumerateHierarchy { n, _ in
             n.geometry?.materials.forEach { if $0.lightingModel == .constant { $0.lightingModel = .lambert } }
         }
@@ -36,7 +43,7 @@ enum DisaAktarim {
         ortam.light?.type = .ambient
         ortam.light?.intensity = 350
         s.rootNode.addChildNode(ortam)
-        return s
+        return (s, kayma)
     }
 
     // MARK: - OBJ (SketchUp / Blender)
