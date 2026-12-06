@@ -16,6 +16,7 @@ struct BolgeEditoru: View {
     @State private var ayrintiAcik = false
     @State private var fotoAcik = false
     @State private var hesapliyor = false
+    @State private var bekleyenFoto: FotoCizimEkrani.Sonuc?
     @State private var secili: String?
     @State private var mod: Mod = .bos
     @State private var cizim: [Bolge.N2] = []
@@ -188,6 +189,11 @@ struct BolgeEditoru: View {
                 Button { geriAl() } label: { Image(systemName: "arrow.uturn.backward") }
                     .disabled(gecmis.isEmpty)
                 digerMenusu
+                if !bolgeler.isEmpty {
+                    NavigationLink {
+                        TeklifEkrani(klasor: klasor, fotoAdi: kayit?.fotograflar?.first?.ad ?? "", baslangic: teklifKalemleri)
+                    } label: { Text("Teklif ›").bold() }
+                }
             }
         }
         .onAppear { kayit = try? Depo.oku(klasor) }
@@ -208,11 +214,14 @@ struct BolgeEditoru: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .fullScreenCover(isPresented: $fotoAcik) {
+        .fullScreenCover(isPresented: $fotoAcik, onDismiss: {
+            // Kapak tamamen kapandıktan sonra: malzeme seçici ya da uyarı ancak o zaman açılabilir
+            if let s = bekleyenFoto { bekleyenFoto = nil; Task { await fotodanEkle(s) } }
+        }) {
             if let k = kayit {
                 FotoCizimEkrani(klasor: klasor, kayit: k) { sonuc in
+                    bekleyenFoto = sonuc
                     fotoAcik = false
-                    if let sonuc { Task { await fotodanEkle(sonuc) } }
                 }
             }
         }
@@ -252,6 +261,7 @@ struct BolgeEditoru: View {
             k.bolgeler = l
             kayit = k
             kaydet()
+            secili = nil
         } else if !yeniler.isEmpty {
             let ids = Set(yeniler)
             guard var k = kayit, var l = k.bolgeler else { return }
@@ -259,6 +269,7 @@ struct BolgeEditoru: View {
             k.bolgeler = l
             kayit = k
             kaydet()
+            secili = nil
         } else if let id = secili {
             degistir(id) { $0.malzeme = m.id; $0.ebatCm = nil; $0.renk = nil }
         }
@@ -690,7 +701,7 @@ struct BolgeEditoru: View {
     }
 
     /// Kayıttaki bölgelerden teklif kalemleri (Katman 0 `Metraj`). `alanlar` yoksa görünen alanlar burada hesaplanır.
-    static func kalemler(_ k: OlcumKaydi, alanlar hazir: [Double]? = nil) -> [Teklif.Kalem] {
+    nonisolated static func kalemler(_ k: OlcumKaydi, alanlar hazir: [Double]? = nil) -> [Teklif.Kalem] {
         let bolgeler = k.bolgeler ?? []
         let e = Bolge.Eksen(sinir: k.sinir)
         let sinir = k.sinir.map { e.plana($0.x, $0.z) }

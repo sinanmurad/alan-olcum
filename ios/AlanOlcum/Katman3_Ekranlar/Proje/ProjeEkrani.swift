@@ -19,7 +19,7 @@ struct ProjeEkrani: View {
                          alt: k.kapali ? "\(Bicim.metrekare(p.alan)) · \(p.sinir.count) köşe · kotlar otomatik"
                                        : String(localized: "Sınır kapanmamış: alan hesaplanamaz"),
                          simge: "ruler") {
-                        OlcumDetay(klasor: klasor)
+                        OlcumOzeti(kayit: k)
                     }
                     adim(2, "Çiz", tamam: bolgeSayisi > 0,
                          alt: bolgeSayisi > 0 ? "\(bolgeSayisi) " + String(localized: "bölge çizildi")
@@ -31,7 +31,7 @@ struct ProjeEkrani: View {
                          alt: bolgeSayisi > 0 ? String(localized: "Metraj hazır, fiyatları gir, PDF gönder")
                                               : String(localized: "Önce 2. adımda çiz"),
                          simge: "turkishlirasign.circle", kilitli: bolgeSayisi == 0) {
-                        TeklifEkrani(klasor: klasor, fotoAdi: k.fotograflar?.first?.ad ?? "", baslangic: BolgeEditoru.kalemler(k))
+                        TeklifHazirla(klasor: klasor, kayit: k)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -111,5 +111,56 @@ struct ProjeEkrani: View {
         }
         .frame(maxWidth: .infinity, minHeight: 72)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// Adım 1'in özeti: plan çizimi ve temel ölçüler (salt okunur). Ayrıntılar "Diğer araçlar"da.
+struct OlcumOzeti: View {
+    let kayit: OlcumKaydi
+
+    var body: some View {
+        let p = kayit.plan
+        List {
+            Section {
+                PlanCizimi(plan: p)
+                    .frame(height: 320)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            }
+            Section {
+                satir("Alan", p.kapali ? Bicim.metrekare(p.alan) : "—")
+                satir("Çevre", Bicim.metre(p.cevre))
+                satir("Köşe", "\(p.sinir.count)")
+                satir("Kot noktası", "\(p.kotNoktalari.count + p.otoKotlar.count) (otomatik dahil)")
+            } footer: {
+                Text("Ölçüm bitti. Sıradaki adım: 2 · Çiz.")
+            }
+        }
+        .navigationTitle("1 · Ölç")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func satir(_ a: LocalizedStringKey, _ b: String) -> some View {
+        HStack { Text(a); Spacer(); Text(b).monospacedDigit().foregroundStyle(.secondary) }
+    }
+}
+
+/// Adım 3: görünen alanlar arka planda hesaplanır, sonra teklif ekranı açılır.
+struct TeklifHazirla: View {
+    let klasor: URL
+    let kayit: OlcumKaydi
+    @State private var kalemler: [Teklif.Kalem]?
+
+    var body: some View {
+        Group {
+            if let kalemler {
+                TeklifEkrani(klasor: klasor, fotoAdi: kayit.fotograflar?.first?.ad ?? "", baslangic: kalemler)
+            } else {
+                ProgressView("Metraj hesaplanıyor…")
+            }
+        }
+        .task {
+            let k = kayit
+            kalemler = await Task.detached { BolgeEditoru.kalemler(k) }.value
+        }
     }
 }
