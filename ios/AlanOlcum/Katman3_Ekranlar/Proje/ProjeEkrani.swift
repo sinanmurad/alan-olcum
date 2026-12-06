@@ -7,6 +7,7 @@ struct ProjeEkrani: View {
     let klasor: URL
     @State private var kayit: OlcumKaydi?
     @State private var ucBoyut = false
+    @State private var gercekci = false
 
     private var bolgeSayisi: Int { kayit?.bolgeler?.count ?? 0 }
 
@@ -42,6 +43,8 @@ struct ProjeEkrani: View {
                             NavigationLink { SahaGosterimi(klasor: klasor) } label: { kucuk("Sahada (AR)", "arkit") }
                                 .disabled(!k.kapali)
                         }
+                        Button { gercekci = true } label: { kucuk("Gerçekçi görsel (GPT · Higgsfield)", "sparkles") }
+                            .disabled(bolgeSayisi == 0)
                     }
                     .padding(.top, 8)
 
@@ -69,6 +72,7 @@ struct ProjeEkrani: View {
         .navigationBarTitleDisplayMode(.large)
         .onAppear { kayit = try? Depo.oku(klasor) }
         .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k) } }
+        .sheet(isPresented: $gercekci) { if let k = kayit { GercekciGorsel(kayit: k) } }
     }
 
     private func adim<Hedef: View>(_ no: Int, _ ad: LocalizedStringKey, tamam: Bool, alt: String, simge: String,

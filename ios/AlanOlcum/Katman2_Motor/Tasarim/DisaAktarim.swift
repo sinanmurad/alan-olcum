@@ -1,0 +1,155 @@
+import AlanCekirdek
+import ModelIO
+import SceneKit
+import SceneKit.ModelIO
+import UIKit
+
+/// KATMAN 2 · Tasarımı dışarı taşıma:
+///  • 3B sahne (uygulama içi görünüm, yürüme),
+///  • OBJ (SketchUp, Blender, 3ds Max içe aktarır),
+///  • ölçülü kuşbakışı plan görseli + GPT/Higgsfield için fotogerçekçi görsel istemi.
+enum DisaAktarim {
+
+    // MARK: - 3B sahne
+
+    /// Bölgeler (eğimli zemin, doku) ve objeler; ışık ve gökyüzü dahil. Merkez yatayda ortada, en alçak zemin y = 0.
+    static func sahne(_ k: OlcumKaydi) -> SCNScene? {
+        let zeminler = BolgeKatmani.usdzZeminleri(k)
+        let objeler: [USDZDisa.Obje] = (k.objeler ?? []).compactMap { o in
+            Bundle.main.url(forResource: Kutuphane.eskiAdlar[o.tur] ?? o.tur, withExtension: "usdz").map {
+                USDZDisa.Obje(dosya: $0, konum: SIMD3<Float>(Float(o.x), Float(o.y), Float(o.z)), aciDerece: Float(o.aci), boy: Float(o.boy))
+            }
+        }
+        guard let s = try? USDZDisa.sahne(zeminler: zeminler, objeler: objeler) else { return nil }
+        s.rootNode.enumerateHierarchy { n, _ in
+            n.geometry?.materials.forEach { if $0.lightingModel == .constant { $0.lightingModel = .lambert } }
+        }
+        s.background.contents = UIColor(red: 0.78, green: 0.86, blue: 0.95, alpha: 1)
+        let gunes = SCNNode()
+        gunes.light = SCNLight()
+        gunes.light?.type = .directional
+        gunes.light?.intensity = 900
+        gunes.simdEulerAngles = SIMD3<Float>(-.pi / 3, .pi / 5, 0)
+        s.rootNode.addChildNode(gunes)
+        let ortam = SCNNode()
+        ortam.light = SCNLight()
+        ortam.light?.type = .ambient
+        ortam.light?.intensity = 350
+        s.rootNode.addChildNode(ortam)
+        return s
+    }
+
+    // MARK: - OBJ (SketchUp / Blender)
+
+    /// OBJ + MTL + dokular tek ZIP. SketchUp: Dosya → İçe aktar → OBJ.
+    static func obj(_ k: OlcumKaydi, ad: String) throws -> URL {
+        guard let s = sahne(k) else { throw NSError(domain: "AlanOlcum", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Dışa aktarılacak bölge ya da obje yok.")]) }
+        let klasor = FileManager.default.temporaryDirectory.appendingPathComponent("\(ad) 3B", isDirectory: true)
+        try? FileManager.default.removeItem(at: klasor)
+        try FileManager.default.createDirectory(at: klasor, withIntermediateDirectories: true)
+        let hedef = klasor.appendingPathComponent("\(ad).obj")
+        guard MDLAsset.canExportFileExtension("obj") else {
+            throw NSError(domain: "AlanOlcum", code: 2, userInfo: [NSLocalizedDescriptionKey: String(localized: "Bu cihaz OBJ yazamıyor.")])
+        }
+        let varlik = MDLAsset(scnScene: s)
+        try varlik.export(to: hedef)
+        return try Depo.zip(klasor)
+    }
+
+    // MARK: - Ölçülü plan görseli + istem
+
+    /// Kuşbakışı plan: bölgeler malzeme renginde, kenar ölçüleri, köşe adları, lejant. GPT'ye "bu geometriyi koru" diye verilir.
+    static func planGorseli(_ k: OlcumKaydi, kalemler: [Teklif.Kalem]) -> UIImage {
+        let e = Bolge.Eksen(sinir: k.sinir)
+        let o = k.olcekKatsayisi ?? 1
+        let sinir = k.sinir.map { e.plana($0.x, $0.z) }
+        let bolgeler = (k.bolgeler ?? []).map { b in (b, b.noktalar.filter { $0.count == 2 }.map { e.plana($0[0], $0[1]) }) }
+        let W: CGFloat = 1400, cizimH: CGFloat = 1200
+        let renkler = Dictionary((k.bolgeler ?? []).map { b in
+            (Malzemeler.malzeme(b.malzeme).tamAd(ebat: b.ebatCm, renk: b.renk), DokuUretici.ortalamaRenk(Malzemeler.malzeme(b.malzeme), renk: b.renk))
+        }, uniquingKeysWith: { a, _ in a })
+        let lejant = kalemler.filter { $0.birim == "m²" }
+        let H = cizimH + CGFloat(max(1, lejant.count)) * 44 + 40
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: f).image { c in
+            let g = c.cgContext
+            UIColor.white.setFill()
+            g.fill(CGRect(x: 0, y: 0, width: W, height: H))
+            guard sinir.count >= 3, let x0 = sinir.map(\.x).min(), let x1 = sinir.map(\.x).max(),
+                  let y0 = sinir.map(\.y).min(), let y1 = sinir.map(\.y).max() else { return }
+            let pay: CGFloat = 130
+            let s = min((W - 2 * pay) / CGFloat(max(x1 - x0, 0.1)), (cizimH - 2 * pay) / CGFloat(max(y1 - y0, 0.1)))
+            let ox = (W - CGFloat(x1 - x0) * s) / 2, oy = (cizimH - CGFloat(y1 - y0) * s) / 2
+            func p(_ q: Bolge.N2) -> CGPoint { CGPoint(x: ox + CGFloat(q.x - x0) * s, y: cizimH - oy - CGFloat(q.y - y0) * s) }
+            func yol(_ c: [Bolge.N2]) -> UIBezierPath {
+                let b = UIBezierPath()
+                guard let f = c.first else { return b }
+                b.move(to: p(f)); c.dropFirst().forEach { b.addLine(to: p($0)) }; b.close(); return b
+            }
+            // Bölgeler: sınırla kırpılmış
+            g.saveGState()
+            yol(sinir).addClip()
+            UIColor(white: 0.93, alpha: 1).setFill(); yol(sinir).fill()
+            for (b, c) in bolgeler where c.count >= 3 {
+                let m = Malzemeler.malzeme(b.malzeme)
+                DokuUretici.ortalamaRenk(m, renk: b.renk).setFill()
+                yol(c).fill()
+                UIColor.black.withAlphaComponent(0.35).setStroke()
+                let y = yol(c); y.lineWidth = 2; y.stroke()
+            }
+            g.restoreGState()
+            // Sınır, köşe adları ve kenar ölçüleri
+            UIColor(red: 0.1, green: 0.45, blue: 0.2, alpha: 1).setStroke()
+            let sy = yol(sinir); sy.lineWidth = 6; sy.stroke()
+            let yazi: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 30), .foregroundColor: UIColor.black]
+            let olcuYazi: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: UIColor(red: 0.75, green: 0.1, blue: 0.1, alpha: 1),
+                                                         .backgroundColor: UIColor.white.withAlphaComponent(0.85)]
+            let mx = sinir.map(\.x).reduce(0, +) / Double(sinir.count), my = sinir.map(\.y).reduce(0, +) / Double(sinir.count)
+            for i in sinir.indices {
+                let a = sinir[i], b = sinir[(i + 1) % sinir.count]
+                let ad = "P\(i + 1)" as NSString
+                let dx = a.x - mx, dy = a.y - my, l = max((dx * dx + dy * dy).squareRoot(), 1e-6)
+                let q = p((a.x + dx / l * 0.35, a.y + dy / l * 0.35))
+                ad.draw(at: CGPoint(x: q.x - 20, y: q.y - 18), withAttributes: yazi)
+                let uz = ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot() * o
+                let orta = (x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+                let ndx = orta.x - mx, ndy = orta.y - my, nl = max((ndx * ndx + ndy * ndy).squareRoot(), 1e-6)
+                let m = p((orta.x + ndx / nl * 0.3, orta.y + ndy / nl * 0.3))
+                (String(format: "%.2f m", uz) as NSString).draw(at: CGPoint(x: m.x - 50, y: m.y - 16), withAttributes: olcuYazi)
+            }
+            // Lejant
+            var ly = cizimH + 10
+            let lyazi: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 30, weight: .semibold), .foregroundColor: UIColor.black]
+            for kal in lejant {
+                (renkler[kal.ad] ?? .gray).setFill()
+                UIBezierPath(roundedRect: CGRect(x: 60, y: ly + 4, width: 34, height: 30), cornerRadius: 6).fill()
+                ("\(kal.ad) — \(String(format: "%.2f", kal.miktar)) m²" as NSString).draw(at: CGPoint(x: 110, y: ly), withAttributes: lyazi)
+                ly += 44
+            }
+        }
+    }
+
+    /// GPT / Higgsfield için istem: geometri sabit, sadece görselleştirme.
+    static func istem(_ k: OlcumKaydi, kalemler: [Teklif.Kalem]) -> String {
+        let e = Bolge.Eksen(sinir: k.sinir)
+        let o = k.olcekKatsayisi ?? 1
+        let s = k.sinir.map { e.plana($0.x, $0.z) }
+        var kenarlar: [String] = []
+        for i in s.indices {
+            let a = s[i], b = s[(i + 1) % s.count]
+            let uz = ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot() * o
+            kenarlar.append("P\(i + 1)–P\((i + 1) % s.count + 1) \(String(format: "%.2f", uz)) m")
+        }
+        let alan = Bolge.alan(s) * o * o
+        let malzeme: [String] = kalemler.map { km in
+            km.birim == "m²" ? "\(km.ad): \(String(format: "%.2f", km.miktar)) m²" : "\(km.ad): \(String(format: "%g", km.miktar)) \(km.birim)"
+        }
+        return """
+        Ekteki kuşbakışı plan, ölçülmüş gerçek bir bahçedir. Plandaki sınır şeklini, köşe sırasını (P1…P\(s.count)), kenar oranlarını ve renkli bölgelerin yerini ve şeklini BİREBİR koru; hiçbir bölgeyi taşıma, büyütme ya da yeni yürüme yolu ekleme.
+        Toplam alan \(String(format: "%.2f", alan)) m². Kenarlar: \(kenarlar.joined(separator: ", ")).
+        Bölgeler ve malzemeler: \(malzeme.joined(separator: "; ")).
+        Bu planı fotogerçekçi, tam tepeden (kuşbakışı, ortografik) bir peyzaj görseline çevir: aynı çerçeve, aynı oranlar, akşamüstü yumuşak ışık, gerçek doku ve gölgeler. Yazı, ölçü ve etiketleri görselden kaldır.
+        """
+    }
+}
