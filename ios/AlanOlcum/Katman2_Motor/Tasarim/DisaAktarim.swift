@@ -1,7 +1,5 @@
 import AlanCekirdek
-import ModelIO
 import SceneKit
-import SceneKit.ModelIO
 import UIKit
 
 /// KATMAN 2 · Tasarımı dışarı taşıma:
@@ -59,7 +57,8 @@ enum DisaAktarim {
     }
 
     /// GPT görselinin plana düzeltilmiş hali, ölçülen sınırın şeklinde ve kotunda bir zemin olarak.
-    static func gptZemini(_ k: OlcumKaydi, klasor: URL) -> USDZDisa.Zemin? {
+    /// `uv` görüntü düzeninde (v aşağı) döner: AR (RealityKit) bunu doğrudan, SceneKit/USDZ ters çevirerek kullanır.
+    static func gptParcasi(_ k: OlcumKaydi, klasor: URL) -> BolgeKatmani.Parca? {
         guard let d = PlanGorseliMotoru.duzelt(k, klasor: klasor, enUzun: 1400) else { return nil }
         let e = Bolge.Eksen(sinir: k.sinir)
         let sinir = Bolge.saatTersi(k.sinir.map { e.plana($0.x, $0.z) })
@@ -74,24 +73,55 @@ enum DisaAktarim {
             uv.append(SIMD2<Float>(Float((p.x - d.minx) / gx), Float((d.maxy - p.y) / gy)))
             dizin.append(UInt32(dizin.count))
         }
-        return USDZDisa.Zemin(konum: konum, uv: uv, dizin: dizin, doku: d.gorsel)
+        return BolgeKatmani.Parca(konum: konum, uv: uv, dizin: dizin, doku: d.gorsel)
+    }
+
+    /// Aynı zemin, 3B/USDZ düzeninde (usdzZeminleri ile aynı dönüşüm).
+    static func gptZemini(_ k: OlcumKaydi, klasor: URL) -> USDZDisa.Zemin? {
+        guard let p = gptParcasi(k, klasor: klasor) else { return nil }
+        return USDZDisa.Zemin(konum: p.konum, uv: p.uv.map { SIMD2<Float>($0.x, 1 - $0.y) }, dizin: p.dizin, doku: p.doku)
     }
 
     // MARK: - OBJ (SketchUp / Blender)
 
-    /// OBJ + MTL + dokular tek ZIP. SketchUp: Dosya → İçe aktar → OBJ.
+    /// OBJ + MTL + dokular (PNG) tek ZIP. Zemin yüzeyleri gerçek ölçüde, dokulu; birim metre, Y yukarı.
+    /// SketchUp: Dosya → İçe aktar → OBJ (birim metre, "Y ve Z'yi değiştir" işaretli). Blender, 3ds Max doğrudan açar.
     static func obj(_ k: OlcumKaydi, ad: String, klasor: URL? = nil) throws -> URL {
-        guard let s = sahne(k, klasor: klasor) else { throw NSError(domain: "AlanOlcum", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Dışa aktarılacak bölge ya da obje yok.")]) }
-        let klasor = FileManager.default.temporaryDirectory.appendingPathComponent("\(ad) 3B", isDirectory: true)
-        try? FileManager.default.removeItem(at: klasor)
-        try FileManager.default.createDirectory(at: klasor, withIntermediateDirectories: true)
-        let hedef = klasor.appendingPathComponent("\(ad).obj")
-        guard MDLAsset.canExportFileExtension("obj") else {
-            throw NSError(domain: "AlanOlcum", code: 2, userInfo: [NSLocalizedDescriptionKey: String(localized: "Bu cihaz OBJ yazamıyor.")])
+        var zeminler = BolgeKatmani.usdzZeminleri(k)
+        if let klasor, let g = gptZemini(k, klasor: klasor) { zeminler = [g] }
+        guard !zeminler.isEmpty else {
+            throw NSError(domain: "AlanOlcum", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Dışa aktarılacak bölge yok. Önce 2 · Proje'de çiz.")])
         }
-        let varlik = MDLAsset(scnScene: s)
-        try varlik.export(to: hedef)
-        return try Depo.zip(klasor)
+        let hedef = FileManager.default.temporaryDirectory.appendingPathComponent("\(ad) 3B", isDirectory: true)
+        try? FileManager.default.removeItem(at: hedef)
+        try FileManager.default.createDirectory(at: hedef, withIntermediateDirectories: true)
+        // Merkez: yatayda ortada, en alçak nokta y = 0 (3B görünümle aynı)
+        let tum = zeminler.flatMap(\.konum)
+        let mn = tum.reduce(SIMD3<Float>(repeating: .greatestFiniteMagnitude)) { simd_min($0, $1) }
+        let mx = tum.reduce(SIMD3<Float>(repeating: -.greatestFiniteMagnitude)) { simd_max($0, $1) }
+        let kayma = SIMD3<Float>((mn.x + mx.x) / 2, mn.y, (mn.z + mx.z) / 2)
+        var obj = "# Alan Ölçüm · \(k.ad) · metre, Y yukarı\nmtllib \(ad).mtl\n"
+        var mtl = "# Alan Ölçüm\n"
+        var v = 1, vt = 1
+        for (i, z) in zeminler.enumerated() {
+            let doku = "doku_\(i + 1).png"
+            if let png = UIImage(cgImage: z.doku).pngData() { try png.write(to: hedef.appendingPathComponent(doku)) }
+            mtl += "newmtl zemin_\(i + 1)\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nd 1\nillum 1\nmap_Kd \(doku)\n\n"
+            obj += "o zemin_\(i + 1)\nusemtl zemin_\(i + 1)\n"
+            for p in z.konum { let q = p - kayma; obj += String(format: "v %.4f %.4f %.4f\n", q.x, q.y, q.z) }
+            for t in z.uv { obj += String(format: "vt %.5f %.5f\n", t.x, t.y) }
+            for f in stride(from: 0, to: z.dizin.count - 2, by: 3) {
+                let a = Int(z.dizin[f]), b = Int(z.dizin[f + 1]), c = Int(z.dizin[f + 2])
+                obj += "f \(v + a)/\(vt + a) \(v + b)/\(vt + b) \(v + c)/\(vt + c)\n"
+            }
+            v += z.konum.count; vt += z.uv.count
+        }
+        try obj.write(to: hedef.appendingPathComponent("\(ad).obj"), atomically: true, encoding: .utf8)
+        try mtl.write(to: hedef.appendingPathComponent("\(ad).mtl"), atomically: true, encoding: .utf8)
+        let oku = "SketchUp: Dosya > İçe aktar > OBJ. Seçenekler: birim Metre, 'Y ve Z eksenlerini değiştir' işaretli.\n" +
+            "Blender / 3ds Max: doğrudan içe aktar. Dokular (PNG) aynı klasörde durmalı.\n"
+        try oku.write(to: hedef.appendingPathComponent("BENIOKU.txt"), atomically: true, encoding: .utf8)
+        return try Depo.zip(hedef)
     }
 
     // MARK: - Ölçülü plan görseli + istem

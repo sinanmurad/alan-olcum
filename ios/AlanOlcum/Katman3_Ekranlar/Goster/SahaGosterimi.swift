@@ -391,8 +391,10 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         guard let k = kayit else { return }
         bolgeSurumu += 1
         let surum = bolgeSurumu
+        let kl = klasor
         Task.detached { [weak self] in
-            let parcalar = BolgeKatmani.parcalar(k)
+            // Plana oturtulmuş GPT görseli varsa sahada o döşenir (ölçülen sınırda, kotunda); yoksa çizilen bölgeler
+            let parcalar = DisaAktarim.gptParcasi(k, klasor: kl).map { [$0] } ?? BolgeKatmani.parcalar(k)
             await MainActor.run {
                 guard let self, surum == self.bolgeSurumu else { return }
                 self.bolgeKatmani.children.removeAll()
