@@ -77,7 +77,7 @@ struct ProjeEkrani: View {
         .navigationBarTitleDisplayMode(.large)
         .onAppear { kayit = try? Depo.oku(klasor) }
         .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k) } }
-        .sheet(isPresented: $gercekci) { if let k = kayit { GercekciGorsel(kayit: k) } }
+        .sheet(isPresented: $gercekci) { if let k = kayit { GercekciGorsel(klasor: klasor, kayit: k) } }
         .sheet(isPresented: $linkAcik) { if let k = kayit { MusteriLinkiEkrani(kayit: k) } }
     }
 

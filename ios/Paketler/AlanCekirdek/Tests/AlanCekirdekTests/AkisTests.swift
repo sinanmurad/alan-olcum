@@ -124,3 +124,29 @@ final class HomografiTests: XCTestCase {
         XCTAssertNil(Homografi([(0, 0), (1, 0), (1, 1)], [(0, 0), (1, 0), (1, 1)]))
     }
 }
+
+final class MalzemeListesiTests: XCTestCase {
+    func testGptListesi() {
+        let metin = """
+        İşte görselde kullandığım malzemeler:
+        MALZEME LİSTESİ
+        Malzeme adı | miktar | birim
+        Porselen karo 60×60 açık gri | 8,40 | m²
+        Rulo çim | 4.2 | m2
+        Lavanta (Lavandula angustifolia) | 12 | adet
+        Metal bordür | 6,5 | metre
+        LİSTE SONU
+        Başka bir şey ister misin?
+        """
+        let k = MalzemeListesi.coz(metin)
+        XCTAssertEqual(k.map(\.ad), ["Porselen karo 60×60 açık gri", "Rulo çim", "Lavanta (Lavandula angustifolia)", "Metal bordür"])
+        XCTAssertEqual(k.map(\.miktar), [8.4, 4.2, 12, 6.5])
+        XCTAssertEqual(k.map(\.birim), ["m²", "m²", "adet", "m"])
+    }
+
+    func testIsaretsizTablo() {
+        let k = MalzemeListesi.coz("| Malç | 1.250,5 | m² |\n| Zeytin ağacı | 1 | adet |")
+        XCTAssertEqual(k.count, 2)
+        XCTAssertEqual(k[0].miktar, 1250.5)
+    }
+}

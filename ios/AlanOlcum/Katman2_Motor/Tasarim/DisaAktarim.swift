@@ -71,12 +71,12 @@ enum DisaAktarim {
         let o = k.olcekKatsayisi ?? 1
         let sinir = k.sinir.map { e.plana($0.x, $0.z) }
         let bolgeler = (k.bolgeler ?? []).map { b in (b, b.noktalar.filter { $0.count == 2 }.map { e.plana($0[0], $0[1]) }) }
-        let W: CGFloat = 1400, cizimH: CGFloat = 1200
+        let W: CGFloat = 1400, cizimH: CGFloat = 1300
         let renkler = Dictionary((k.bolgeler ?? []).map { b in
             (Malzemeler.malzeme(b.malzeme).tamAd(ebat: b.ebatCm, renk: b.renk), DokuUretici.ortalamaRenk(Malzemeler.malzeme(b.malzeme), renk: b.renk))
         }, uniquingKeysWith: { a, _ in a })
         let lejant = kalemler.filter { $0.birim == "m²" }
-        let H = cizimH + CGFloat(max(1, lejant.count)) * 44 + 40
+        let H = cizimH + CGFloat(max(1, lejant.count)) * 44 + 60
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: f).image { c in
@@ -85,7 +85,7 @@ enum DisaAktarim {
             g.fill(CGRect(x: 0, y: 0, width: W, height: H))
             guard sinir.count >= 3, let x0 = sinir.map(\.x).min(), let x1 = sinir.map(\.x).max(),
                   let y0 = sinir.map(\.y).min(), let y1 = sinir.map(\.y).max() else { return }
-            let pay: CGFloat = 130
+            let pay: CGFloat = 210
             let s = min((W - 2 * pay) / CGFloat(max(x1 - x0, 0.1)), (cizimH - 2 * pay) / CGFloat(max(y1 - y0, 0.1)))
             let ox = (W - CGFloat(x1 - x0) * s) / 2, oy = (cizimH - CGFloat(y1 - y0) * s) / 2
             func p(_ q: Bolge.N2) -> CGPoint { CGPoint(x: ox + CGFloat(q.x - x0) * s, y: cizimH - oy - CGFloat(q.y - y0) * s) }
@@ -113,20 +113,27 @@ enum DisaAktarim {
             let olcuYazi: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: UIColor(red: 0.75, green: 0.1, blue: 0.1, alpha: 1),
                                                          .backgroundColor: UIColor.white.withAlphaComponent(0.85)]
             let mx = sinir.map(\.x).reduce(0, +) / Double(sinir.count), my = sinir.map(\.y).reduce(0, +) / Double(sinir.count)
+            let ofs = 70 / Double(s)        // etiketler sınırdan ~70 piksel dışarıda
             for i in sinir.indices {
                 let a = sinir[i], b = sinir[(i + 1) % sinir.count]
                 let ad = "P\(i + 1)" as NSString
                 let dx = a.x - mx, dy = a.y - my, l = max((dx * dx + dy * dy).squareRoot(), 1e-6)
-                let q = p((a.x + dx / l * 0.35, a.y + dy / l * 0.35))
-                ad.draw(at: CGPoint(x: q.x - 20, y: q.y - 18), withAttributes: yazi)
+                let q = p((a.x + dx / l * ofs, a.y + dy / l * ofs))
+                let ab = ad.size(withAttributes: yazi)
+                ad.draw(at: CGPoint(x: q.x - ab.width / 2, y: q.y - ab.height / 2), withAttributes: yazi)
                 let uz = ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot() * o
                 let orta = (x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
                 let ndx = orta.x - mx, ndy = orta.y - my, nl = max((ndx * ndx + ndy * ndy).squareRoot(), 1e-6)
-                let m = p((orta.x + ndx / nl * 0.3, orta.y + ndy / nl * 0.3))
-                (String(format: "%.2f m", uz) as NSString).draw(at: CGPoint(x: m.x - 50, y: m.y - 16), withAttributes: olcuYazi)
+                let m = p((orta.x + ndx / nl * ofs * 0.8, orta.y + ndy / nl * ofs * 0.8))
+                let olcu = String(format: "%.2f m", uz) as NSString
+                let ob = olcu.size(withAttributes: olcuYazi)
+                olcu.draw(at: CGPoint(x: min(max(m.x - ob.width / 2, 8), W - ob.width - 8), y: min(max(m.y - ob.height / 2, 8), cizimH - ob.height - 8)),
+                          withAttributes: olcuYazi)
             }
             // Lejant
-            var ly = cizimH + 10
+            UIColor(white: 0.85, alpha: 1).setFill()
+            g.fill(CGRect(x: 40, y: cizimH, width: W - 80, height: 2))
+            var ly = cizimH + 20
             let lyazi: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 30, weight: .semibold), .foregroundColor: UIColor.black]
             for kal in lejant {
                 (renkler[kal.ad] ?? .gray).setFill()
@@ -157,6 +164,16 @@ enum DisaAktarim {
         Toplam alan \(String(format: "%.2f", alan)) m². Kenarlar: \(kenarlar.joined(separator: ", ")).
         Bölgeler ve malzemeler: \(malzeme.joined(separator: "; ")).
         Bu planı fotogerçekçi, tam tepeden (kuşbakışı, ortografik) bir peyzaj görseline çevir: aynı çerçeve, aynı oranlar, akşamüstü yumuşak ışık, gerçek doku ve gölgeler. Yazı, ölçü ve etiketleri görselden kaldır.
+
+        Görseli ürettikten sonra, görselde kullandığın HER malzemenin ölçülü listesini ver (metraj):
+        • Sert zemin (karo, taş, deck…), çim, bitki yatağı (malç/toprak), çakıl gibi her yüzey m² olarak. Bu yüzeylerin toplamı tam \(String(format: "%.2f", alan)) m² olmalı.
+        • Bitkiler tür adıyla (Türkçe ve Latince), adet olarak; boyu ya da saksı/kap ölçüsü varsa adın içinde yaz.
+        • Ağaç, saksı, mobilya, aydınlatma, su ögesi adet olarak; bordür ve kenar şeritleri metre olarak.
+        Listeyi tam olarak bu biçimde ver, başka açıklama ekleme:
+        MALZEME LİSTESİ
+        Malzeme adı | miktar | birim
+        ...
+        LİSTE SONU
         """
     }
 }

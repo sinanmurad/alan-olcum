@@ -99,3 +99,43 @@ public enum Metraj {
         return l
     }
 }
+
+/// GPT'nin görselle birlikte verdiği ölçülü malzeme listesini okur.
+/// Beklenen satır: "Malzeme adı | miktar | birim" (birim: m², m, adet). "MALZEME LİSTESİ" ile "LİSTE SONU" arası;
+/// işaretler yoksa "|" içeren tüm satırlar okunur. Ondalık virgül ya da nokta olabilir.
+public enum MalzemeListesi {
+    public static func coz(_ metin: String) -> [Teklif.Kalem] {
+        var satirlar = metin.components(separatedBy: .newlines)
+        if let a = satirlar.firstIndex(where: { $0.uppercased().contains("MALZEME LİSTESİ") || $0.uppercased().contains("MALZEME LISTESI") }) {
+            satirlar = Array(satirlar[(a + 1)...])
+        }
+        if let s = satirlar.firstIndex(where: { $0.uppercased().contains("LİSTE SONU") || $0.uppercased().contains("LISTE SONU") }) {
+            satirlar = Array(satirlar[..<s])
+        }
+        var l: [Teklif.Kalem] = []
+        for satir in satirlar {
+            let p = satir.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard p.count >= 3 else { continue }
+            let ad = p[0].trimmingCharacters(in: CharacterSet(charactersIn: "-*• ").union(.whitespaces))
+            guard !ad.isEmpty, ad.lowercased() != "malzeme", ad.lowercased() != "malzeme adı",
+                  let miktar = sayi(p[1]), miktar > 0 else { continue }
+            l.append(Teklif.Kalem(ad: ad, miktar: miktar, birim: birim(p[2]), birimFiyat: 0))
+        }
+        return l
+    }
+
+    static func sayi(_ s: String) -> Double? {
+        var t = s.filter { "0123456789.,".contains($0) }
+        if t.contains(",") { t = t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".") }
+        return Double(t)
+    }
+
+    static func birim(_ s: String) -> String {
+        let b = s.lowercased().replacingOccurrences(of: " ", with: "")
+        if b.hasPrefix("m2") || b.hasPrefix("m²") || b.contains("metrekare") { return "m²" }
+        if b.hasPrefix("m3") || b.hasPrefix("m³") { return "m³" }
+        if b == "m" || b.hasPrefix("mt") || b.contains("metre") { return "m" }
+        if b.contains("adet") || b.contains("tane") || b == "ad" { return "adet" }
+        return s.trimmingCharacters(in: .whitespaces)
+    }
+}

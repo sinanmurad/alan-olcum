@@ -5,12 +5,15 @@ import UIKit
 /// GPT / Higgsfield'a ikisini birlikte verince ürettiği görsel ölçülere sadık kalır;
 /// gelen görsel 2 · Çiz → ⋯ → Tasarım görseli ile plana geri oturtulur.
 struct GercekciGorsel: View {
+    let klasor: URL
     let kayit: OlcumKaydi
     @Environment(\.dismiss) private var kapat
     @State private var plan: UIImage?
     @State private var istem = ""
     @State private var kopyalandi = false
     @State private var paylasilan: PaylasimDosyasi?
+    @State private var gptKalemleri: [Teklif.Kalem]?
+    @State private var uyari: String?
 
     var body: some View {
         NavigationStack {
@@ -33,8 +36,11 @@ struct GercekciGorsel: View {
                     } label: { Label(kopyalandi ? "Kopyalandı" : "2 · İstemi kopyala", systemImage: kopyalandi ? "checkmark" : "doc.on.doc") }
                 } header: { Text("İstem") }
                 Section {
-                    Text("3 · ChatGPT'de (ya da Higgsfield'da) plan görselini ekle, istemi yapıştır, gönder.")
-                    Text("4 · Gelen görseli kaydet; uygulamada 2 · Çiz → ⋯ → Tasarım görseli ile köşelerini eşle. Artık görsel ölçülerinle birebir.")
+                    Text("3 · ChatGPT'de plan görselini ekle, istemi yapıştır, gönder. GPT görselle birlikte \"MALZEME LİSTESİ\" verir.")
+                    Button { listeyiAl() } label: {
+                        Label("4 · GPT'nin malzeme listesini kopyaladım → teklife aktar", systemImage: "list.clipboard")
+                    }
+                    Text("5 · İstersen görseli 2 · Çiz → ⋯ → Tasarım görseli ile plana da oturt.")
                 } header: { Text("Sonra") }
                 .font(.subheadline)
             }
@@ -42,6 +48,13 @@ struct GercekciGorsel: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Kapat") { kapat() } } }
             .sheet(item: $paylasilan) { d in PaylasimSayfasi(dosya: d.url) }
+            .navigationDestination(isPresented: Binding(get: { gptKalemleri != nil }, set: { if !$0 { gptKalemleri = nil } })) {
+                TeklifEkrani(klasor: klasor, fotoAdi: kayit.fotograflar?.first?.ad ?? "",
+                             baslangic: gptKalemleri ?? [])
+            }
+            .alert("Liste okunamadı", isPresented: Binding(get: { uyari != nil }, set: { if !$0 { uyari = nil } })) {
+                Button("Tamam", role: .cancel) {}
+            } message: { Text(uyari ?? "") }
             .task {
                 let k = kayit
                 let (p, i) = await Task.detached { () -> (UIImage, String) in
@@ -52,6 +65,17 @@ struct GercekciGorsel: View {
                 istem = i
             }
         }
+    }
+
+    /// Panodaki GPT cevabından "ad | miktar | birim" satırlarını okuyup teklif ekranını açar.
+    private func listeyiAl() {
+        let metin = UIPasteboard.general.string ?? ""
+        let l = MalzemeListesi.coz(metin)
+        guard !l.isEmpty else {
+            uyari = String(localized: "Panoda malzeme listesi bulunamadı. ChatGPT'de cevabın tamamını (MALZEME LİSTESİ … LİSTE SONU) kopyala, sonra tekrar bas.")
+            return
+        }
+        gptKalemleri = l
     }
 
     private func planPaylas() {
