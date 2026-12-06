@@ -61,16 +61,15 @@ enum Segmentasyon {
 
     /// Sınıf adından zemin malzemesi (malzeme, renk). Zemin olmayan (ağaç, duvar, gökyüzü, insan…) → nil.
     static func malzeme(_ ad: String) -> (String, String?)? {
-        let a = ad.lowercased()
-        if a.contains("grass") || a.contains("playingfield") { return ("cim_rulo", nil) }
-        if a.contains("dirt") { return ("toprak", nil) }
-        if a.contains("gravel") { return ("micir", nil) }
-        if a.contains("sand") { return ("kum", nil) }
-        if a.contains("floor-wood") || a.contains("wood") && !a.contains("tree") { return ("deck_mese", nil) }
-        if a.contains("flower") || a.contains("potted") || a.contains("bush") { return ("malc", nil) }
-        if a.contains("pavement") || a.contains("road") || a.contains("floor") || a.contains("platform") || a.contains("rug") || a.contains("stone") {
-            return ("porselen", nil)
+        switch ad.lowercased() {
+        case "grass", "playingfield": return ("cim_rulo", nil)
+        case "dirt": return ("toprak", nil)
+        case "gravel": return ("micir", nil)
+        case "sand": return ("kum", nil)
+        case "floor (wood)": return ("deck_mese", nil)
+        case "flower", "potted plant": return ("malc", nil)
+        case "pavement", "road", "platform", "rug", "floor (other)", "floor (stone)", "floor (tile)", "floor (marble)": return ("porselen", nil)
+        default: return nil
         }
-        return nil
     }
 }
