@@ -63,8 +63,9 @@ enum PlanGorseliMotoru {
         let w: Int, h: Int
 
         init?(_ img: CGImage) {
-            w = img.width; h = img.height
+            let w = img.width, h = img.height
             guard w > 0, h > 0 else { return nil }
+            self.w = w; self.h = h
             var t = [UInt8](repeating: 0, count: w * h * 4)
             let ok = t.withUnsafeMutableBytes { p -> Bool in
                 guard let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
