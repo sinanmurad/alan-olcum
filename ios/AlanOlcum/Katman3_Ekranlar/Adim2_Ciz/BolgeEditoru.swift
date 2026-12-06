@@ -2,14 +2,20 @@ import AlanCekirdek
 import SwiftUI
 import UIKit
 
-/// Planın üstünde tasarım: bölge çiz (serbest, dikdörtgen, daire, kenar şeridi, tüm alan, konseptten öneri),
-/// malzeme / ebat / renk / yükseltme / bordür seç, köşeleri sürükle. Metraj ve teklif bölgelerden çıkar.
+/// ADIM 2 · Çiz. Plan ekranı doldurur; altta 4 büyük araç: Zemin, Alan çiz, Yol çiz, Fotoğrafta.
+/// Çizimin geometrisi Katman 0'da (`Cizim`, `Metraj`); bu ekran yalnızca dokunuşu alır ve gösterir.
 struct BolgeEditoru: View {
     let klasor: URL
 
     enum Mod: Equatable { case bos, serbest, dikdortgen, daire, kement, yol }
 
     @State private var kayit: OlcumKaydi?
+    @State private var yeniler: [String] = []        // son çizimden çıkan parçalar: malzeme hepsine uygulanır
+    @State private var gecmis: [[OlcumKaydi.KayitliBolge]] = []
+    @State private var koseDuzenle = false
+    @State private var ayrintiAcik = false
+    @State private var fotoAcik = false
+    @State private var hesapliyor = false
     @State private var secili: String?
     @State private var mod: Mod = .bos
     @State private var cizim: [Bolge.N2] = []
@@ -40,61 +46,124 @@ struct BolgeEditoru: View {
     }
 
     private var ipucu: String {
+        if hesapliyor { return String(localized: "Hesaplanıyor…") }
         switch mod {
-        case .kement: return String(localized: "Parmağınla alanın çevresini çiz, bırakınca malzeme seç.")
-        case .yol: return String(localized: "Parmağınla yolun ortasından çizgi çek. Genişlik: ") + "\(Int((yolGenislik * 100).rounded())) cm"
+        case .kement: return String(localized: "Parmağınla alanın çevresini çiz. Bırakınca malzemesini seçersin.")
+        case .yol: return String(localized: "Yolun ortasından parmağını sürükle.") + " " + String(localized: "Genişlik:") + " \(Int((yolGenislik * 100).rounded())) cm"
         case .serbest: return String(localized: "Köşelere sırayla dokun; ilk noktaya dokununca kapanır.")
         case .dikdortgen: return cizim.isEmpty ? String(localized: "Dikdörtgenin bir köşesine dokun.") : String(localized: "Karşı köşeye dokun.")
         case .daire: return String(localized: "Dairenin merkezine dokun.")
         case .bos:
-            if bolgeler.isEmpty { return String(localized: "1. adım: açık renkli boş alana dokun, ana zemini seç (ör. karo).") }
-            if secili != nil { return String(localized: "Seçili bölge: aşağıdan malzeme, ebat, renk, bordür. Köşeleri sürükle.") }
-            return String(localized: "Kalem: alan çiz · Yol: çizgi çek · Bölgeye dokun: düzenle · Boş alana dokun: doldur")
+            if bolgeler.isEmpty { return String(localized: "1 · \"Zemin\"e bas, ana zemini seç (ör. karo).  2 · Sonra yol ve alan çiz.") }
+            if koseDuzenle { return String(localized: "Sarı köşeleri sürükle. Bitince \"Tamam\".") }
+            if secili != nil { return String(localized: "Seçili bölge: alttan malzemesini değiştir ya da sil.") }
+            return String(localized: "Alan çiz · Yol çiz · Fotoğrafta işaretle. Bölgeye dokun: seç.")
         }
     }
 
     private var aracCubugu: some View {
         HStack(spacing: 8) {
-            arac("Kalem", "pencil.tip", .kement)
-            arac("Yol", "road.lanes", .yol)
-            Menu {
-                Button { ekle(sinirPlan) } label: { Label("Tüm alan", systemImage: "square.fill") }
-                Button { seritKenar = 0; seritAcik = true } label: { Label("Kenar boyunca şerit", systemImage: "rectangle.split.1x2") }
-                Button { secili = nil; cizim = []; mod = .dikdortgen } label: { Label("Dikdörtgen", systemImage: "rectangle") }
-                Button { secili = nil; cizim = []; mod = .daire } label: { Label("Daire", systemImage: "circle") }
-                Button { secili = nil; cizim = []; mod = .serbest } label: { Label("Köşe köşe çiz", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
-            } label: { aracEtiket("Şekil", "square.on.circle", secili: [.dikdortgen, .daire, .serbest].contains(mod)) }
-            Button { ucBoyut = true } label: { aracEtiket("3B", "cube", secili: false) }
-                .disabled(bolgeler.isEmpty)
+            Button {
+                secili = nil; mod = .bos; bosDoldur = true; malzemeAcik = true
+            } label: { aracEtiket("Zemin", "square.fill", secili: false) }
+            arac("Alan çiz", "pencil.tip", .kement)
+            arac("Yol çiz", "road.lanes", .yol)
+            Button { secili = nil; mod = .bos; fotoAcik = true } label: { aracEtiket("Fotoğrafta", "photo", secili: false) }
+                .disabled((kayit?.fotograflar ?? []).isEmpty)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     private func arac(_ ad: String, _ simge: String, _ m: Mod) -> some View {
         Button {
-            secili = nil; cizim = []; iz = []
+            secili = nil; cizim = []; iz = []; koseDuzenle = false
             mod = mod == m ? .bos : m
         } label: { aracEtiket(ad, simge, secili: mod == m) }
     }
 
     private func aracEtiket(_ ad: String, _ simge: String, secili: Bool) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: simge).font(.title3)
-            Text(LocalizedStringKey(ad)).font(.caption2.weight(.semibold))
+        VStack(spacing: 4) {
+            Image(systemName: simge).font(.title2)
+            Text(LocalizedStringKey(ad)).font(.footnote.weight(.semibold))
         }
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .background(secili ? Color.green.opacity(0.35) : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+        .frame(maxWidth: .infinity, minHeight: 62)
+        .background(secili ? Color.green.opacity(0.35) : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
         .foregroundStyle(secili ? Color.green : Color.primary)
+    }
+
+    /// Plan altındaki tek satır: seçili bölge varsa onun işlemleri, yoksa özet + teklif.
+    @ViewBuilder private var altSatir: some View {
+        if koseDuzenle {
+            Button("Tamam") { koseDuzenle = false }
+                .buttonStyle(.borderedProminent).frame(maxWidth: .infinity).padding(8)
+        } else if let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
+            let m = Malzemeler.malzeme(b.malzeme)
+            let i = bolgeler.firstIndex { $0.id == id } ?? 0
+            HStack(spacing: 10) {
+                Button { yeniler = []; malzemeAcik = true } label: {
+                    HStack(spacing: 8) {
+                        Circle().fill(Color(DokuUretici.ortalamaRenk(m, renk: b.renk))).frame(width: 22, height: 22)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(m.tamAd(ebat: b.ebatCm, renk: b.renk)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text(i < alanlar.count ? String(format: "%.2f m²", alanlar[i]) : "…").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+                Button { ayrintiAcik = true } label: { Image(systemName: "slider.horizontal.3").font(.title3) }
+                Button(role: .destructive) { sil(id) } label: { Image(systemName: "trash").font(.title3) }
+                Button { secili = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(Color(.secondarySystemBackground))
+        } else if mod == .yol {
+            Stepper(value: $yolGenislik, in: 0.3...6, step: 0.1) {
+                Text("Yol genişliği: \(Int((yolGenislik * 100).rounded())) cm").font(.subheadline.weight(.semibold))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 6)
+        } else if mod == .serbest || mod == .dikdortgen || mod == .daire {
+            HStack {
+                if mod == .daire {
+                    Stepper(value: $daireYaricap, in: 0.2...10, step: 0.1) { Text("Yarıçap \(String(format: "%.1f", daireYaricap)) m").font(.subheadline) }
+                }
+                if mod == .serbest {
+                    Button("Son noktayı sil") { if !cizim.isEmpty { cizim.removeLast() } }.disabled(cizim.isEmpty)
+                    Spacer()
+                    Button("Bitti") { bitir() }.bold().disabled(cizim.count < 3)
+                }
+                Spacer()
+                Button("İptal", role: .cancel) { cizim = []; mod = .bos }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+        } else if !bolgeler.isEmpty {
+            HStack {
+                let bos = alanlar.count == bolgeler.count + 1 ? alanlar.last! : 0
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(bolgeler.count) bölge").font(.subheadline.weight(.semibold))
+                    if bos > 0.05 { Text(String(format: String(localized: "Boş kalan: %.2f m²"), bos)).font(.caption).foregroundStyle(.orange) }
+                }
+                Spacer()
+                NavigationLink {
+                    TeklifEkrani(klasor: klasor, fotoAdi: kayit?.fotograflar?.first?.ad ?? "", baslangic: teklifKalemleri)
+                } label: {
+                    Label("3 · Teklif", systemImage: "turkishlirasign.circle.fill").font(.headline)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+        }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Text(ipucu)
-                .font(.footnote.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-                .padding(8)
+                .padding(10)
                 .background(Color.green.opacity(0.15))
             GeometryReader { geo in
                 let d = Donusum(sinir: sinirPlan, ek: bolgeler.flatMap(plan) + cizim, boyut: geo.size)
@@ -106,46 +175,51 @@ struct BolgeEditoru: View {
             }
             .frame(maxHeight: .infinity)
             .background(Color(.secondarySystemBackground))
-            aracCubugu
-            if mod == .yol {
-                Stepper(value: $yolGenislik, in: 0.3...6, step: 0.1) { Text("Yol genişliği: \(Int((yolGenislik * 100).rounded())) cm").font(.footnote) }
-                    .padding(.horizontal)
+            .overlay(alignment: .topTrailing) {
+                if hesapliyor || oneriyor { ProgressView().padding(10) }
             }
-            panel
-                .frame(maxHeight: 330)
+            altSatir
+            aracCubugu
         }
-        .navigationTitle("Tasarım")
+        .navigationTitle("2 · Çiz")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { ekleMenusu }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { geriAl() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .disabled(gecmis.isEmpty)
+                digerMenusu
+            }
         }
         .onAppear { kayit = try? Depo.oku(klasor) }
         .task(id: suruklenen == nil ? alanAnahtari : "surukleniyor") { if suruklenen == nil { await alanlariHesapla() } }
-        .sheet(isPresented: $malzemeAcik) {
-            MalzemeSecici { m in
-                sonMalzeme = m.id
-                if bosDoldur {
-                    // Boş alanın tamamı: tüm sınır en alta ana zemin olarak eklenir (üstteki bölgeler örtmeye devam eder)
-                    bosDoldur = false
-                    if var k = kayit, let e = eksen {
-                        let b = OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: m.id,
-                                                        noktalar: sinirPlan.map { let w = e.dunyaya($0); return [w.x, w.z] })
-                        k.bolgeler = [b] + (k.bolgeler ?? [])
-                        kayit = k
-                        kaydet()
-                        secili = b.id
-                    }
-                } else if let id = secili {
-                    degistir(id) { $0.malzeme = m.id; $0.ebatCm = nil; $0.renk = nil }
-                }
-                malzemeAcik = false
-            }
+        .sheet(isPresented: $malzemeAcik, onDismiss: { yeniler = []; bosDoldur = false }) {
+            MalzemeSecici { m in malzemeSecildi(m); malzemeAcik = false }
         }
         .sheet(isPresented: $seritAcik) { seritSayfasi }
         .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k) } }
+        .sheet(isPresented: $ayrintiAcik) {
+            NavigationStack {
+                List {
+                    if let id = secili, let b = bolgeler.first(where: { $0.id == id }) { seciliPanel(b) }
+                }
+                .navigationTitle("Bölge ayrıntısı")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { ayrintiAcik = false } } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .fullScreenCover(isPresented: $fotoAcik) {
+            if let k = kayit {
+                FotoCizimEkrani(klasor: klasor, kayit: k) { sonuc in
+                    fotoAcik = false
+                    if let sonuc { Task { await fotodanEkle(sonuc) } }
+                }
+            }
+        }
         .confirmationDialog("Tüm bölgeler silinsin mi?", isPresented: $tumunuSil, titleVisibility: .visible) {
             Button("Hepsini sil", role: .destructive) {
                 guard var k = kayit else { return }
+                kayitAl()
                 k.bolgeler = []
                 kayit = k
                 secili = nil
@@ -157,6 +231,98 @@ struct BolgeEditoru: View {
         } message: { Text(bilgi ?? "") }
     }
 
+    /// Malzeme seçildi: Zemin düğmesi → ana zemin; yeni çizim → çizilen tüm parçalar; yoksa seçili bölge.
+    private func malzemeSecildi(_ m: Malzeme) {
+        sonMalzeme = m.id
+        if bosDoldur {
+            bosDoldur = false
+            guard var k = kayit, let e = eksen else { return }
+            kayitAl()
+            var l = k.bolgeler ?? []
+            let tumAlan = Bolge.alan(sinirPlan)
+            if let ilk = l.first, abs(Bolge.alan(plan(ilk)) - tumAlan) < 0.02 * max(tumAlan, 1) {
+                l[0].malzeme = m.id; l[0].ebatCm = nil; l[0].renk = nil      // ana zemin zaten var: malzemesi değişir
+                secili = l[0].id
+            } else {
+                let b = OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: m.id,
+                                                noktalar: sinirPlan.map { let w = e.dunyaya($0); return [w.x, w.z] })
+                l.insert(b, at: 0)                                             // en alta: üstteki bölgeler örtmeye devam eder
+                secili = b.id
+            }
+            k.bolgeler = l
+            kayit = k
+            kaydet()
+        } else if !yeniler.isEmpty {
+            let ids = Set(yeniler)
+            guard var k = kayit, var l = k.bolgeler else { return }
+            for i in l.indices where ids.contains(l[i].id) { l[i].malzeme = m.id; l[i].ebatCm = nil; l[i].renk = nil }
+            k.bolgeler = l
+            kayit = k
+            kaydet()
+        } else if let id = secili {
+            degistir(id) { $0.malzeme = m.id; $0.ebatCm = nil; $0.renk = nil }
+        }
+        yeniler = []
+    }
+
+    // MARK: - Geri al
+
+    private func kayitAl() {
+        gecmis.append(bolgeler)
+        if gecmis.count > 40 { gecmis.removeFirst() }
+    }
+
+    private func geriAl() {
+        guard var k = kayit, let son = gecmis.popLast() else { return }
+        k.bolgeler = son
+        kayit = k
+        secili = nil
+        koseDuzenle = false
+        kaydet()
+    }
+
+    // MARK: - Fotoğrafta işaretleme → plan bölgesi
+
+    private func fotodanEkle(_ s: FotoCizimEkrani.Sonuc) async {
+        guard let k = kayit, let foto = k.fotograflar?.first(where: { $0.ad == s.foto }) else { return }
+        hesapliyor = true
+        defer { hesapliyor = false }
+        let sinir = sinirPlan
+        let parcalar = await Task.detached { () -> [[Bolge.N2]] in
+            let eksen = Bolge.Eksen(sinir: k.sinir)
+            let zemin = BolgeKatmani.zemin(k)
+            let kamera = foto.kamera
+            return Cizim.fotodan(sinir: sinir, uv: { p in
+                let w = eksen.dunyaya(p)
+                return kamera.portreUV(Nokta(w.x, zemin.deger(w.x, w.z), w.z))
+            }, isaretli: { u, v in s.isaretli(u, v) })
+        }.value
+        guard !parcalar.isEmpty else {
+            bilgi = String(localized: "İşaretlediğin yer ölçülen alanın içine düşmedi. Yeşil çizginin içinde işaretle.")
+            return
+        }
+        yeniParcalar(parcalar, varsayilan: s.firca ? "kilit_parke" : sonMalzeme)
+    }
+
+    /// Çizimden çıkan parçaları ekler; hepsi seçili olur ve malzeme seçici açılır.
+    private func yeniParcalar(_ parcalar: [[Bolge.N2]], varsayilan: String) {
+        guard var k = kayit, let e = eksen else { return }
+        kayitAl()
+        var ids: [String] = []
+        for p in parcalar where p.count >= 3 && Bolge.alan(p) > 0.01 {
+            let b = OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: varsayilan,
+                                            noktalar: p.map { let w = e.dunyaya($0); return [w.x, w.z] })
+            k.bolgeler = (k.bolgeler ?? []) + [b]
+            ids.append(b.id)
+        }
+        guard !ids.isEmpty else { return }
+        kayit = k
+        kaydet()
+        secili = ids.last
+        yeniler = ids
+        mod = .bos
+        malzemeAcik = true
+    }
     // MARK: - Çizim
 
     struct Donusum {
@@ -229,7 +395,7 @@ struct BolgeEditoru: View {
             ctx.draw(Text("P\(i + 1)").font(.caption2).foregroundColor(.secondary), at: d.ekran(q) + CGPoint(x: 0, y: -12))
         }
         // Seçili bölgenin köşe tutamakları
-        if let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
+        if koseDuzenle, let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
             for q in plan(b) {
                 let e = d.ekran(q)
                 ctx.fill(Path(ellipseIn: CGRect(x: e.x - 6, y: e.y - 6, width: 12, height: 12)), with: .color(.yellow))
@@ -289,8 +455,9 @@ struct BolgeEditoru: View {
         if !surukBasladi {
             surukBasladi = true
             suruklenen = nil
-            if mod == .bos, let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
-                suruklenen = plan(b).indices.first { mesafe(d.ekran(plan(b)[$0]), g.startLocation) < 22 }
+            if mod == .bos, koseDuzenle, let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
+                suruklenen = plan(b).indices.first { mesafe(d.ekran(plan(b)[$0]), g.startLocation) < 26 }
+                if suruklenen != nil { kayitAl() }
             }
         }
         guard let k = suruklenen, let id = secili, let e = eksen, mesafe(g.startLocation, g.location) > 3 else { return }
@@ -309,12 +476,10 @@ struct BolgeEditoru: View {
             iz = []
             guard cizilen.count >= 2 else { return }
             let parcalar = kement
-                ? Bolge.izgaraBolgesi(sinir: sinirPlan) { Bolge.icinde($0, cizilen) }
-                : Bolge.izgaraBolgesi(sinir: sinirPlan) { Bolge.cizgiyeUzaklik($0, cizilen) <= genislik / 2 }
-            guard !parcalar.isEmpty else { bilgi = String(localized: "Çizdiğin alan ölçülen sınırın içine düşmedi."); return }
-            for p in parcalar { ekle(p, malzeme: kement ? sonMalzeme : "kilit_parke") }
-            mod = .bos
-            malzemeAcik = true          // çizdikten hemen sonra malzemesini seç
+                ? Cizim.alan(iz: cizilen, sinir: sinirPlan)
+                : Cizim.yol(iz: cizilen, genislik: genislik, sinir: sinirPlan)
+            guard !parcalar.isEmpty else { bilgi = String(localized: "Çizdiğin yer ölçülen sınırın (yeşil çizgi) içine düşmedi."); return }
+            yeniParcalar(parcalar, varsayilan: kement ? sonMalzeme : "kilit_parke")   // hepsi seçili, malzeme seçici açılır
             return
         }
         if suruklenen != nil { kaydet(); return }
@@ -322,6 +487,7 @@ struct BolgeEditoru: View {
         let q = yapistir(g.location, d)
         switch mod {
         case .bos:
+            if koseDuzenle { return }
             let p = d.plan(g.location)
             secili = bolgeler.last { Bolge.icinde(p, plan($0)) }?.id
             if secili == nil, Bolge.icinde(p, sinirPlan) {
@@ -351,6 +517,7 @@ struct BolgeEditoru: View {
 
     private func ekle(_ c: [Bolge.N2], malzeme: String? = nil, renk: String? = nil, sec: Bool = true) {
         guard var k = kayit, let e = eksen, c.count >= 3, Bolge.alan(c) > 0.01 else { return }
+        kayitAl()
         let b = OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: malzeme ?? sonMalzeme,
                                         noktalar: c.map { let w = e.dunyaya($0); return [w.x, w.z] }, renk: renk)
         k.bolgeler = (k.bolgeler ?? []) + [b]
@@ -361,6 +528,7 @@ struct BolgeEditoru: View {
 
     private func degistir(_ id: String, _ f: (inout OlcumKaydi.KayitliBolge) -> Void) {
         guard var k = kayit, var l = k.bolgeler, let i = l.firstIndex(where: { $0.id == id }) else { return }
+        kayitAl()
         f(&l[i])
         k.bolgeler = l
         kayit = k
@@ -374,6 +542,7 @@ struct BolgeEditoru: View {
 
     private func sil(_ id: String) {
         guard var k = kayit else { return }
+        kayitAl()
         k.bolgeler = (k.bolgeler ?? []).filter { $0.id != id }
         kayit = k
         secili = nil
@@ -383,6 +552,7 @@ struct BolgeEditoru: View {
     private func tasi(_ id: String, yukari: Bool) {
         guard var k = kayit, var l = k.bolgeler, let i = l.firstIndex(where: { $0.id == id }) else { return }
         let j = yukari ? min(l.count - 1, i + 1) : max(0, i - 1)
+        kayitAl()
         l.swapAt(i, j)
         k.bolgeler = l
         kayit = k
@@ -391,6 +561,7 @@ struct BolgeEditoru: View {
 
     private func kopyala(_ id: String) {
         guard let b = bolgeler.first(where: { $0.id == id }), var k = kayit else { return }
+        kayitAl()
         var y = b
         y.id = UUID().uuidString
         y.noktalar = b.noktalar.map { [$0[0] + 0.3, $0[1] + 0.3] }
@@ -411,68 +582,34 @@ struct BolgeEditoru: View {
 
     // MARK: - Menü ve paneller
 
-    private var ekleMenusu: some View {
+    private var digerMenusu: some View {
         Menu {
-            Button { ekle(sinirPlan) } label: { Label("Tüm alan", systemImage: "square.fill") }
-            Button { seritKenar = 0; seritAcik = true } label: { Label("Kenar boyunca şerit (yatak, yol…)", systemImage: "rectangle.split.1x2") }
-            Button { secili = nil; cizim = []; mod = .dikdortgen } label: { Label("Dikdörtgen (2 köşeye dokun)", systemImage: "rectangle") }
-            Button { secili = nil; cizim = []; mod = .daire } label: { Label("Daire (merkeze dokun)", systemImage: "circle") }
-            Button { secili = nil; cizim = []; mod = .serbest } label: { Label("Serbest çiz (köşelere dokun)", systemImage: "scribble") }
+            Section("Hazır şekil") {
+                Button { ekle(sinirPlan) } label: { Label("Tüm alan (yeni katman)", systemImage: "square.fill") }
+                Button { seritKenar = 0; seritAcik = true } label: { Label("Kenar boyunca şerit (yatak, yol…)", systemImage: "rectangle.split.1x2") }
+                Button { secili = nil; cizim = []; mod = .dikdortgen } label: { Label("Dikdörtgen (2 köşeye dokun)", systemImage: "rectangle") }
+                Button { secili = nil; cizim = []; mod = .daire } label: { Label("Daire (merkeze dokun)", systemImage: "circle") }
+                Button { secili = nil; cizim = []; mod = .serbest } label: { Label("Köşe köşe çiz", systemImage: "scribble") }
+            }
             let fotolar = (kayit?.konseptler ?? []).map(\.foto)
             if !fotolar.isEmpty {
                 Menu {
                     ForEach(fotolar, id: \.self) { f in Button(f) { Task { await konseptOner(f) } } }
-                } label: { Label("Konsept görselinden öner", systemImage: "wand.and.stars") }
+                } label: { Label("Konsept görselinden öner (yapay zekâ)", systemImage: "wand.and.stars") }
             }
+            Button { ucBoyut = true } label: { Label("3B görünüm", systemImage: "cube") }
+                .disabled(bolgeler.isEmpty)
+            Button(role: .destructive) { tumunuSil = true } label: { Label("Tüm bölgeleri sil", systemImage: "trash") }
+                .disabled(bolgeler.isEmpty)
         } label: {
-            Label("Bölge ekle", systemImage: "plus.circle.fill")
+            Image(systemName: "ellipsis.circle")
         }
-    }
-
-    @ViewBuilder private var panel: some View {
-        List {
-            if mod != .bos && mod != .kement && mod != .yol {
-                Section {
-                    switch mod {
-                    case .serbest:
-                        Text("Köşelere sırayla dokun. İlk noktaya dokununca ya da \"Bitti\" ile kapanır. Köşe ve kenarlara yapışır.").font(.footnote)
-                        HStack {
-                            Button("Geri al") { if !cizim.isEmpty { cizim.removeLast() } }.disabled(cizim.isEmpty)
-                            Spacer()
-                            Button("İptal", role: .cancel) { cizim = []; mod = .bos }
-                            Button("Bitti") { bitir() }.bold().disabled(cizim.count < 3)
-                        }
-                        .buttonStyle(.borderless)
-                    case .dikdortgen:
-                        Text(cizim.isEmpty ? "Dikdörtgenin bir köşesine dokun." : "Karşı köşeye dokun.").font(.footnote)
-                        Button("İptal", role: .cancel) { cizim = []; mod = .bos }
-                    case .daire:
-                        Stepper(value: $daireYaricap, in: 0.2...10, step: 0.1) { Text("Yarıçap: \(String(format: "%.1f", daireYaricap)) m") }
-                        Text("Merkezine dokun (ör. ağaç çanağı, havuz, oturma adası).").font(.footnote)
-                        Button("İptal", role: .cancel) { mod = .bos }
-                    case .bos, .kement, .yol: EmptyView()
-                    }
-                }
-            } else if let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
-                seciliPanel(b)
-            } else {
-                ozetPanel
-            }
-        }
-        .listStyle(.insetGrouped)
     }
 
     @ViewBuilder private func seciliPanel(_ b: OlcumKaydi.KayitliBolge) -> some View {
         let m = Malzemeler.malzeme(b.malzeme)
         let i = bolgeler.firstIndex { $0.id == b.id } ?? 0
         Section {
-            Button { malzemeAcik = true } label: {
-                HStack {
-                    Text("Malzeme"); Spacer()
-                    Text(m.ad).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
-                }
-            }
             if let karo = m.karo {
                 Picker("Ebat (cm)", selection: Binding(get: { m.ebat(b.ebatCm) }, set: { e in degistir(b.id) { $0.ebatCm = e } })) {
                     ForEach(karo.ebatlar, id: \.self) { e in Text("\(Int(e[0]))×\(Int(e[1]))").tag(e) }
@@ -495,7 +632,7 @@ struct BolgeEditoru: View {
             Text(m.tamAd(ebat: b.ebatCm, renk: b.renk))
         } footer: {
             let a = i < alanlar.count ? alanlar[i] : Bolge.alan(plan(b))
-            Text("Görünen alan: \(String(format: "%.2f", a)) m² · çevre \(String(format: "%.2f", Bolge.cevre(plan(b)))) m. Köşeleri sarı tutamaklardan sürükle.")
+            Text("Görünen alan: \(String(format: "%.2f", a)) m² · çevre \(String(format: "%.2f", Bolge.cevre(plan(b)))) m.")
         }
         Section {
             HStack {
@@ -513,49 +650,8 @@ struct BolgeEditoru: View {
                     degistir(b.id) { $0.noktalar = p.map { let w = e.dunyaya($0); return [w.x, w.z] } }
                 } label: { Label("Köşeleri sadeleştir (\(b.noktalar.count) köşe)", systemImage: "wand.and.rays") }
             }
-            Button(role: .destructive) { sil(b.id) } label: { Label("Bölgeyi sil", systemImage: "trash") }
-            Button("Seçimi bırak") { secili = nil }
-        }
-    }
-
-    @ViewBuilder private var ozetPanel: some View {
-        Section {
-            if bolgeler.isEmpty {
-                Text("Sağ üstteki \"Bölge ekle\" ile başla: önce \"Tüm alan\"ı ana zemin yap (ör. karo), sonra üstüne çim, çakıl, yatak gibi bölgeler ekle. Üstteki bölge alttakini örter; metraj buna göre hesaplanır.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            ForEach(Array(bolgeler.enumerated()), id: \.element.id) { i, b in
-                Button { secili = b.id } label: {
-                    HStack {
-                        Circle().fill(Color(DokuUretici.ortalamaRenk(Malzemeler.malzeme(b.malzeme), renk: b.renk))).frame(width: 14, height: 14)
-                        Text(Malzemeler.malzeme(b.malzeme).tamAd(ebat: b.ebatCm, renk: b.renk)).foregroundStyle(.primary)
-                        Spacer()
-                        Text(i < alanlar.count ? String(format: "%.2f m²", alanlar[i]) : "…").monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-            }
-            if alanlar.count == bolgeler.count + 1, bolgeler.count > 0, alanlar.last! > 0.05 {
-                HStack { Text("Tasarlanmamış alan").foregroundStyle(.secondary); Spacer(); Text(String(format: "%.2f m²", alanlar.last!)).monospacedDigit() }
-            }
-        } header: {
-            Text("Bölgeler")
-        }
-        if !bolgeler.isEmpty {
-            Section {
-                NavigationLink {
-                    TeklifEkrani(klasor: klasor, fotoAdi: kayit?.fotograflar?.first?.ad ?? "", baslangic: teklifKalemleri)
-                } label: {
-                    Label("Metraj ve fiyat teklifi", systemImage: "turkishlirasign.circle").font(.headline).foregroundStyle(.green)
-                }
-            } footer: {
-                Text("Alanlar ölçülen plandan kesin hesaplanır (üst üste binen kısım bir kez sayılır). Sahada göster'de bölgeler gerçek ölçüsünde döşenmiş görünür.")
-            }
-        }
-        if oneriyor { Section { HStack { ProgressView(); Text("Konsept görseli inceleniyor…") } } }
-        if !bolgeler.isEmpty {
-            Section {
-                Button(role: .destructive) { tumunuSil = true } label: { Label("Tüm bölgeleri sil", systemImage: "trash") }
-            }
+            Button(role: .destructive) { ayrintiAcik = false; sil(b.id) } label: { Label("Bölgeyi sil", systemImage: "trash") }
+            Button { ayrintiAcik = false; koseDuzenle = true } label: { Label("Köşeleri elle düzenle", systemImage: "hand.point.up.left") }
         }
     }
 
@@ -589,23 +685,25 @@ struct BolgeEditoru: View {
     // MARK: - Metraj kalemleri
 
     private var teklifKalemleri: [Teklif.Kalem] {
-        var m2: [String: Double] = [:], sira: [String] = []
-        var bordur: [String: Double] = [:]
-        var yan = 0.0
-        for (i, b) in bolgeler.enumerated() {
-            let ad = Malzemeler.malzeme(b.malzeme).tamAd(ebat: b.ebatCm, renk: b.renk)
-            if m2[ad] == nil { sira.append(ad) }
-            m2[ad, default: 0] += i < alanlar.count ? alanlar[i] : Bolge.alan(plan(b))
-            let c = Bolge.cevre(plan(b)) * (kayit?.olcekKatsayisi ?? 1)
-            if let bd = Malzemeler.bordur(b.bordur) { bordur[bd.ad, default: 0] += c }
-            if let h = b.yukseklik, h > 0.015 { yan += c * h }
+        guard let k = kayit else { return [] }
+        return Self.kalemler(k, alanlar: alanlar)
+    }
+
+    /// Kayıttaki bölgelerden teklif kalemleri (Katman 0 `Metraj`). `alanlar` yoksa görünen alanlar burada hesaplanır.
+    static func kalemler(_ k: OlcumKaydi, alanlar hazir: [Double]? = nil) -> [Teklif.Kalem] {
+        let bolgeler = k.bolgeler ?? []
+        let e = Bolge.Eksen(sinir: k.sinir)
+        let sinir = k.sinir.map { e.plana($0.x, $0.z) }
+        let planlar = bolgeler.map { b in b.noktalar.filter { $0.count == 2 }.map { e.plana($0[0], $0[1]) } }
+        let o = k.olcekKatsayisi ?? 1
+        let alanlar = hazir.flatMap { $0.count >= bolgeler.count ? $0 : nil } ?? Bolge.gorunurAlanlar(sinir: sinir, bolgeler: planlar).map { $0 * o * o }
+        let girdi = bolgeler.indices.map { i in
+            Metraj.Girdi(ad: Malzemeler.malzeme(bolgeler[i].malzeme).tamAd(ebat: bolgeler[i].ebatCm, renk: bolgeler[i].renk),
+                         alan: alanlar[i], cevre: Bolge.cevre(planlar[i]) * o,
+                         bordur: Malzemeler.bordur(bolgeler[i].bordur)?.ad, yukseklik: bolgeler[i].yukseklik ?? 0)
         }
-        var l = sira.map { Teklif.Kalem(ad: $0, miktar: (m2[$0]! * 100).rounded() / 100, birim: "m²", birimFiyat: 0) }
-        l += bordur.keys.sorted().map { Teklif.Kalem(ad: $0, miktar: (bordur[$0]! * 100).rounded() / 100, birim: "m", birimFiyat: 0) }
-        if yan > 0 { l.append(Teklif.Kalem(ad: String(localized: "Yükseltilmiş yatak / basamak yan yüzü"), miktar: (yan * 100).rounded() / 100, birim: "m²", birimFiyat: 0)) }
-        let objeler = Dictionary(grouping: kayit?.objeler ?? [], by: { Kutuphane.oge($0.tur)?.ad ?? $0.tur })
-        l += objeler.keys.sorted().map { Teklif.Kalem(ad: $0, miktar: Double(objeler[$0]!.count), birim: String(localized: "adet"), birimFiyat: 0) }
-        return l
+        return Metraj.kalemler(girdi, objeler: (k.objeler ?? []).map { Kutuphane.oge($0.tur)?.ad ?? $0.tur },
+                               yanYuzAdi: String(localized: "Yükseltilmiş yatak / basamak yan yüzü"), adet: String(localized: "adet"))
     }
 
     // MARK: - Konsept görselinden öneri
@@ -620,6 +718,7 @@ struct BolgeEditoru: View {
         defer { oneriyor = false }
         let sonuc = await Task.detached { BolgeEditoru.oneriler(k: k, ham: ham, foto: foto) }.value
         guard var kk = kayit, let e = eksen, !sonuc.isEmpty else { bilgi = String(localized: "Konseptte ayırt edilebilir zemin bölgesi bulunamadı."); return }
+        kayitAl()
         for (p, m, r) in sonuc {
             let n = p.map { q -> [Double] in let w = e.dunyaya(q); return [w.x, w.z] }
             kk.bolgeler = (kk.bolgeler ?? []) + [.init(id: UUID().uuidString, malzeme: m, noktalar: n, renk: r)]

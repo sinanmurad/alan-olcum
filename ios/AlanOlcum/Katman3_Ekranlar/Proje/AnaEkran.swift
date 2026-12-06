@@ -25,7 +25,7 @@ struct AnaEkran: View {
                         .font(.headline)
                 }
             } footer: {
-                Text("Ölçüm: sıfır noktası (±0.00) → sınır köşeleri → kot noktaları; arada kamera düğmesiyle konsept fotoğrafları çek. Kayıtlı ölçüme dokununca: plan, PDF/DXF, hafriyat, konsept, metraj ve sahada gösterim.")
+                Text("Her proje 3 adım: 1 Ölç (köşeleri işaretle, kotlar otomatik) → 2 Çiz (zemin, yol, alan) → 3 Teklif (metraj ve PDF). Ölçerken birkaç fotoğraf çek: sonra fotoğrafın üstünde de işaretleyebilirsin.")
             }
 
             Section("Kayıtlı ölçümler") {
@@ -36,12 +36,12 @@ struct AnaEkran: View {
                 ForEach(taramalar) { t in
                     VStack(alignment: .leading, spacing: 4) {
                         NavigationLink {
-                            OlcumDetay(klasor: t.klasor)
+                            ProjeEkrani(klasor: t.klasor)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(t.ad).font(.headline)
                                 Text(t.ozet).font(.subheadline).foregroundStyle(.secondary)
-                                Text("Plan, PDF/DXF, hafriyat").font(.caption).foregroundStyle(.green)
+                                Text("1 Ölç · 2 Çiz · 3 Teklif").font(.caption).foregroundStyle(.green)
                             }
                         }
                         HStack(spacing: 16) {

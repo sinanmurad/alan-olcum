@@ -1,0 +1,90 @@
+import XCTest
+@testable import AlanCekirdek
+
+/// Uçtan uca akış: ölçülen sınır → ana zemin → yol çiz → alan çiz → metraj → teklif toplamı.
+final class AkisTests: XCTestCase {
+    // Gerçek "Ssss" ölçümüne benzer içbükey 6 köşeli sınır (plan, metre)
+    let sinir: [Bolge.N2] = [(0.3, 0), (4.56, 0), (4.0, 4.3), (0.55, 3.75), (0.7, 1.55), (0, 1.35)]
+
+    /// Parmak izi taklidi: titreşimli, sık noktalı
+    func titrek(_ c: [Bolge.N2], adim: Double = 0.03) -> [Bolge.N2] {
+        var o: [Bolge.N2] = []
+        var n = 0
+        for i in 0..<(c.count - 1) {
+            let a = c[i], b = c[i + 1]
+            let l = ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot()
+            let k = max(1, Int(l / adim))
+            for j in 0..<k {
+                let t = Double(j) / Double(k)
+                n += 1
+                let s = (n % 2 == 0 ? 0.012 : -0.012)
+                o.append((a.x + (b.x - a.x) * t + s, a.y + (b.y - a.y) * t - s))
+            }
+        }
+        o.append(c[c.count - 1])
+        return o
+    }
+
+    func testUctanUca() {
+        let toplam = Bolge.alan(sinir)
+        // 1) Ana zemin: tüm sınır
+        var bolgeler: [[Bolge.N2]] = [sinir]
+        var adlar = ["Porselen 60×60"]
+
+        // 2) Yol: P1-P2 kenarından arkaya doğru, 1 m genişlik
+        let yol = Cizim.yol(iz: titrek([(2.4, -0.3), (2.3, 2.0), (2.2, 4.5)]), genislik: 1.0, sinir: sinir)
+        XCTAssertEqual(yol.count, 1, "yol tek parça olmalı")
+        let yolAlani = yol.map(Bolge.alan).reduce(0, +)
+        XCTAssertEqual(yolAlani, 4.15, accuracy: 0.6, "yol ≈ uzunluk × 1 m")
+        XCTAssertLessThan(yol[0].count, 40, "el çizimi az köşeli olmalı (tutamak yığını olmasın)")
+        bolgeler += yol; adlar += yol.map { _ in "Kilit parke" }
+
+        // 3) Alan: sol arkada çember çizilir, sınır dışına taşan kısım kesilir
+        let cember = titrek(Bolge.daire((1.0, 3.0), r: 0.9, n: 40) + [Bolge.daire((1.0, 3.0), r: 0.9, n: 40)[0]])
+        let cim = Cizim.alan(iz: cember, sinir: sinir)
+        XCTAssertEqual(cim.count, 1)
+        XCTAssertLessThan(cim[0].count, 40)
+        XCTAssertTrue(cim[0].allSatisfy { Bolge.icinde($0, sinir) || Bolge.cizgiyeUzaklik($0, sinir + [sinir[0]]) < 0.12 },
+                      "çim sınırın içinde")
+        bolgeler += cim; adlar += cim.map { _ in "Rulo çim" }
+
+        // 4) Görünen alanlar: üstteki alttakini örter; toplam = sınır alanı
+        let gorunen = Bolge.gorunurAlanlar(sinir: sinir, bolgeler: bolgeler)
+        XCTAssertEqual(gorunen.prefix(bolgeler.count).reduce(0, +), toplam, accuracy: 0.35)
+
+        // 5) Metraj ve teklif
+        let girdi = bolgeler.indices.map { Metraj.Girdi(ad: adlar[$0], alan: gorunen[$0], cevre: Bolge.cevre(bolgeler[$0])) }
+        var kalem = Metraj.kalemler(girdi, objeler: ["Zeytin ağacı", "Zeytin ağacı"])
+        XCTAssertEqual(kalem.map(\.ad), ["Porselen 60×60", "Kilit parke", "Rulo çim", "Zeytin ağacı"])
+        XCTAssertEqual(kalem[3].miktar, 2)
+        let fiyat = ["Porselen 60×60": 850.0, "Kilit parke": 420, "Rulo çim": 180, "Zeytin ağacı": 3500]
+        for i in kalem.indices { kalem[i].birimFiyat = fiyat[kalem[i].ad]! }
+        let o = Teklif.ozet(kalem, iscilikYuzde: 0, kdvYuzde: 20)
+        let beklenen = kalem.reduce(0) { $0 + $1.tutar }
+        XCTAssertEqual(o.araToplam, beklenen, accuracy: 0.01)
+        XCTAssertEqual(o.genelToplam, beklenen * 1.2, accuracy: 0.05)
+    }
+
+    func testYolSinirDisindaysaBos() {
+        XCTAssertTrue(Cizim.yol(iz: [(10, 10), (12, 12)], genislik: 1, sinir: sinir).isEmpty)
+    }
+
+    func testFotodanIsaretleme() {
+        // Kuşbakışı "fotoğraf": u = x/5, v = 1 − y/5. Sağ yarı işaretlenir → x > 2.5 kısmı
+        let b = Cizim.fotodan(sinir: sinir, uv: { ($0.x / 5, 1 - $0.y / 5) }, isaretli: { u, _ in u > 0.5 })
+        XCTAssertEqual(b.count, 1)
+        XCTAssertTrue(b[0].allSatisfy { $0.x >= 2.45 })
+        XCTAssertGreaterThan(Bolge.alan(b[0]), 6)
+        // Görünmeyen yer (uv nil) bölgeye girmez
+        XCTAssertTrue(Cizim.fotodan(sinir: sinir, uv: { _ in nil }, isaretli: { _, _ in true }).isEmpty)
+    }
+
+    func testMetrajBordurVeYanYuz() {
+        let k = Metraj.kalemler([Metraj.Girdi(ad: "Malç", alan: 2, cevre: 6, bordur: "Metal bordür", yukseklik: 0.3),
+                                 Metraj.Girdi(ad: "Malç", alan: 1, cevre: 4)])
+        XCTAssertEqual(k.map(\.ad), ["Malç", "Metal bordür", "Yükseltilmiş yatak / basamak yan yüzü"])
+        XCTAssertEqual(k[0].miktar, 3)
+        XCTAssertEqual(k[1].miktar, 6)
+        XCTAssertEqual(k[2].miktar, 1.8, accuracy: 1e-9)
+    }
+}

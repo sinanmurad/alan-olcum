@@ -1,5 +1,5 @@
 // CI: USDZ dışa aktarma (müşteriye uygulamasız gönderim) gerçekten dokulu zemin ve objeyle dosya üretiyor mu?
-// Kullanım: cp ci/usdz_kontrol.swift /tmp/uk/main.swift && swiftc /tmp/uk/main.swift ios/AlanOlcum/Konsept/USDZDisa.swift -o /tmp/uk/k && /tmp/uk/k <kütüphane.usdz>
+// Kullanım: cp ci/usdz_kontrol.swift /tmp/uk/main.swift && swiftc /tmp/uk/main.swift ios/AlanOlcum/Katman2_Motor/Saha/USDZDisa.swift -o /tmp/uk/k && /tmp/uk/k <kütüphane.usdz>
 import CoreGraphics
 import Foundation
 import RealityKit
