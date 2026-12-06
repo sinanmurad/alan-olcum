@@ -736,9 +736,11 @@ struct BolgeEditoru: View {
         let o = kayit?.olcekKatsayisi ?? 1
         let a = await Task.detached { Bolge.gorunurAlanlar(sinir: s, bolgeler: b).map { $0 * o * o } }.value
         // Görünen alanı 0,05 m²'nin altında kalan kırıntılar (tamamen örtülmüş ya da sınır dışı) kendiliğinden silinir
+        // (yalnız kendisi de küçük olanlar: öne/arkaya alınıp örtülen gerçek bir bölge silinmez)
         let liste = bolgeler
-        if a.count >= liste.count, var k = kayit, liste.indices.contains(where: { a[$0] < 0.05 }) {
-            let kalan = liste.indices.filter { a[$0] >= 0.05 }.map { liste[$0] }
+        func kirinti(_ i: Int) -> Bool { a[i] < 0.05 && Bolge.alan(plan(liste[i])) * o * o < 0.3 }
+        if a.count >= liste.count, var k = kayit, liste.indices.contains(where: kirinti) {
+            let kalan = liste.indices.filter { !kirinti($0) }.map { liste[$0] }
             kayitAl()
             k.bolgeler = kalan
             kayit = k
