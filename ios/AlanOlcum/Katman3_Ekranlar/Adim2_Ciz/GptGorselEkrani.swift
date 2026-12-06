@@ -6,7 +6,7 @@ import UIKit
 /// Görsel fikirdir; tasarım her zaman ölçülen halihazırın üstünde kalır.
 struct GptGorselEkrani: View {
     let klasor: URL
-    /// "Görselden bölgeleri çıkar" seçildi: ekran kapanır, Çiz ekranı bölgeleri çıkarır.
+    /// "Görselden bölgeleri çıkar" seçildi: ekran kapanır, Proje ekranı bölgeleri çıkarır.
     let bolgeleriCikar: () -> Void
     @Environment(\.dismiss) private var kapat
     @State private var kayit: OlcumKaydi?
@@ -52,7 +52,7 @@ struct GptGorselEkrani: View {
                 } header: {
                     Text("2 · Görseli plana oturt")
                 } footer: {
-                    Text("Görselde P1, P2… köşelerine sırayla dokunursun; görsel ölçülen plana gerçek ölçüsünde oturur ve Çiz ekranında altlık olur. Bölgeleri çıkarınca yanlış olanı seçip değiştir; Geri al ile hepsi geri döner.")
+                    Text("Görselde P1, P2… köşelerine sırayla dokunursun; görsel ölçülen plana gerçek ölçüsünde oturur ve Proje ekranında altlık olur. Bölgeleri çıkarınca yanlış olanı seçip değiştir; Geri al ile hepsi geri döner.")
                 }
                 Section {
                     Button { listeyiAl() } label: { Label("ChatGPT cevabını kopyaladım → listeyi al", systemImage: "list.clipboard") }

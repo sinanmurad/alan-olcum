@@ -53,9 +53,14 @@ async function oku() {
   if (!h) throw new Error('Link eksik.');
   const b64 = h.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((h.length + 3) % 4);
   const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-  const ds = new DecompressionStream('deflate-raw');
-  const metin = await new Response(new Blob([bin]).stream().pipeThrough(ds)).text();
-  return JSON.parse(metin);
+  // Uygulama ham DEFLATE yazar; olur da başlıklı (zlib) gelirse onu da dene
+  for (const tur of ['deflate-raw', 'deflate']) {
+    try {
+      const metin = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream(tur))).text();
+      return JSON.parse(metin);
+    } catch (e) { /* sıradakini dene */ }
+  }
+  throw new Error('Link çözülemedi.');
 }
 
 let V;

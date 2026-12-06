@@ -12,6 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Çekirdek testleri (ölçüm matematiği)
         run: cd ios/Paketler/AlanCekirdek && swift test
+      - name: Müşteri linki sıkıştırması tarayıcının çözdüğü biçimde mi (ham DEFLATE)
+        run: |
+          printf 'import Foundation\nlet d = try! (Data("merhaba bahçe 3B".utf8) as NSData).compressed(using: .zlib) as Data\nprint(d.base64EncodedString())\n' > /tmp/z.swift
+          b=$(swift /tmp/z.swift)
+          python3 -c "import base64,zlib,sys; t=zlib.decompress(base64.b64decode(sys.argv[1]), -15).decode(); assert 'merhaba' in t; print('ok', t)" "$b"
       - name: Konsept hizalama yönü (Vision)
         run: swift ci/vision_yon.swift
       - name: Kütüphane modelleri Apple yükleyicileriyle açılıyor mu

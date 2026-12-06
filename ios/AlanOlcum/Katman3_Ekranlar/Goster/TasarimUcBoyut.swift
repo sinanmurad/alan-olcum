@@ -124,7 +124,7 @@ struct TasarimUcBoyut: View {
         .task {
             let k = kayit
             let sk = await Task.detached { DisaAktarim.sahneVeKayma(k) }.value
-            guard let (s, ky) = sk else { hata = String(localized: "Gösterilecek bölge ya da obje yok. Önce 2 · Çiz'de bölge çiz."); return }
+            guard let (s, ky) = sk else { hata = String(localized: "Gösterilecek bölge ya da obje yok. Önce 2 · Proje'de bölge çiz."); return }
             let (a, b) = s.rootNode.boundingBox
             let mn = SIMD3<Float>(Float(a.x), Float(a.y), Float(a.z)), mx = SIMD3<Float>(Float(b.x), Float(b.y), Float(b.z))
             let boy = max(mx.x - mn.x, mx.z - mn.z, 2)

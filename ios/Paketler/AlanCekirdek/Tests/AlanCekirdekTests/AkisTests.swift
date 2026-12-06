@@ -163,6 +163,12 @@ final class HalihazirAltyapiTests: XCTestCase {
         XCTAssertEqual(a.enYuksek - a.enAlcak, 0.06, accuracy: 0.001)
         // Düz zemin: akış yok
         XCTAssertNil(Arazi.analiz(sinir: kare, kot: { _, _ in 0 })?.akis)
+        // Ölçüm gürültüsü (±1 cm) drenaj doğurmaz
+        XCTAssertNil(Arazi.analiz(sinir: [(0, 0), (1.4, 0), (1.4, 1.4), (0, 1.4)], kot: { u, v in u > 0.7 ? 0.01 : -0.01 })?.akis)
+        // Basamak: 34 cm → 2 × 17 cm; 10 cm basamak gerektirmez
+        XCTAssertEqual(Arazi.basamak(fark: 0.34)?.adet, 2)
+        XCTAssertEqual(Arazi.basamak(fark: 0.34)!.yukseklik, 0.17, accuracy: 1e-9)
+        XCTAssertNil(Arazi.basamak(fark: 0.10))
     }
 
     func testAltyapiMetraji() {

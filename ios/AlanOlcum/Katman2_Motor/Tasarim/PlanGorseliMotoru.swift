@@ -4,7 +4,7 @@ import UIKit
 
 /// KATMAN 2 · Kuşbakışı tasarım görseli (GPT vb.) → ölçülen plana oturtma.
 /// Kullanıcı görselde sınır köşelerine (P1…Pn) dokunur; plan ↔ görsel eşlemesi `Homografi` ile kurulur.
-/// Görsel plana göre düzeltilir (kuşbakışı, gerçek ölçek) ve Çiz ekranında altlık olur.
+/// Görsel plana göre düzeltilir (kuşbakışı, gerçek ölçek) ve Proje ekranında altlık olur.
 enum PlanGorseliMotoru {
     static let dosyaAdi = "plan_gorseli.jpg"
 

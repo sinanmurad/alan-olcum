@@ -36,7 +36,10 @@ public enum Arazi {
         let k = Homografi.coz(s, r) ?? [0, 0, 0]
         let a = k[0], b = k[1]
         let egim = (a * a + b * b).squareRoot() * 100
-        let akis: Kesim.N2? = egim < 0.3 ? nil : (-a / (egim / 100), -b / (egim / 100))
+        let kotlar = ornek.map(\.2)
+        // Ölçüm hassasiyeti ~±1 cm: kot farkı 3 cm'nin altında ya da eğim %0,5'in altındaysa zemin düz sayılır
+        let duz = egim < 0.5 || (kotlar.max()! - kotlar.min()!) < 0.03
+        let akis: Kesim.N2? = duz ? nil : (-a / (egim / 100), -b / (egim / 100))
         var kenar: Int?
         var enAz = Double.infinity
         for i in sinir.indices {
@@ -45,10 +48,21 @@ public enum Arazi {
             for j in 0...4 { let f = Double(j) / 4; t += kot(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f) }
             if t < enAz { enAz = t; kenar = i }
         }
-        let kotlar = ornek.map(\.2)
         return Analiz(enAlcak: kotlar.min()!, enYuksek: kotlar.max()!, egimYuzde: egim,
                       akis: akis, enAlcakKenar: akis == nil ? nil : kenar)
     }
+}
+
+extension Arazi {
+    /// Kot farkını basamaklara böler: basamak yüksekliği en çok 17 cm (rahat basamak 15–17 cm).
+    public static func basamak(fark: Double) -> (adet: Int, yukseklik: Double)? {
+        guard fark >= 0.12 else { return nil }
+        let n = max(1, Int((fark / 0.17).rounded(.up)))
+        return (n, fark / Double(n))
+    }
+
+    /// Sert zemin döşeme eğimi önerisi (%): suyu en alçak kenara atmak için en az %1,5, ideal %2.
+    public static let doseme = 2.0
 }
 
 public enum Altyapi {

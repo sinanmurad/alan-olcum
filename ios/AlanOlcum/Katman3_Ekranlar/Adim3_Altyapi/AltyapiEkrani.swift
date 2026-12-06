@@ -17,7 +17,7 @@ struct AltyapiEkrani: View {
     @State private var hedefMetin = ""
     @State private var hata: String?
 
-    private var ayar: OlcumKaydi.AltyapiKaydi { kayit?.altyapi ?? .init() }
+    private var ayar: OlcumKaydi.AltyapiKaydi { kayit.map { $0.altyapi ?? ProjeHesap.varsayilanAyar($0) } ?? .init() }
 
     var body: some View {
         List {
@@ -31,6 +31,19 @@ struct AltyapiEkrani: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6))
                     lejant
                 }
+                if let an = v.analiz {
+                    Section {
+                        HStack { Text("Kot farkı"); Spacer(); Text(String(format: "%.0f cm", (an.enYuksek - an.enAlcak) * 100)).monospacedDigit().foregroundStyle(.secondary) }
+                        HStack { Text("Mevcut eğim"); Spacer(); Text(String(format: "%%%.1f", an.egimYuzde)).monospacedDigit().foregroundStyle(.secondary) }
+                        Text(egimOnerisi(an, v.plan)).font(.subheadline)
+                        if let b = Arazi.basamak(fark: an.enYuksek - an.enAlcak) {
+                            Text(String(format: String(localized: "Kot farkı yürüme hattında aşılacaksa: %d basamak × %.0f cm, ya da rampa."), b.adet, b.yukseklik * 100))
+                                .font(.subheadline)
+                        }
+                    } header: {
+                        Text("Kot ve eğim (ölçülen arazi)")
+                    }
+                }
                 Section {
                     Toggle(isOn: baglama(\.zeminHazirligi)) { Label("Zemin hazırlığı (kazı, stabilize, kum, toprak)", systemImage: "square.3.layers.3d.down.right") }
                     Toggle(isOn: baglama(\.drenaj)) { Label("Drenaj (en alçak kenara kanal)", systemImage: "drop") }
@@ -41,6 +54,7 @@ struct AltyapiEkrani: View {
                 } footer: {
                     Text(dipnot)
                 }
+                if kayit?.projeTuru == .bahce {
                 Section {
                     HStack {
                         Text("Hedef kot")
@@ -60,6 +74,7 @@ struct AltyapiEkrani: View {
                     Text("Tesviye: hafriyat / dolgu")
                 } footer: {
                     Text("Bitmiş zeminin kotunu yaz (±0.00'a göre, metre), klavyede Bitti'ye bas. Boş bırakırsan hesaplanmaz.")
+                }
                 }
                 Section {
                     let l = (sonuc?.kalemler ?? []) + hafriyatKalemleri
@@ -86,6 +101,14 @@ struct AltyapiEkrani: View {
         .alert("Hata", isPresented: Binding(get: { hata != nil }, set: { if !$0 { hata = nil } })) {
             Button("Tamam", role: .cancel) {}
         } message: { Text(hata ?? "") }
+    }
+
+    private func egimOnerisi(_ a: Arazi.Analiz, _ p: Plan) -> String {
+        guard a.akis != nil, let i = a.enAlcakKenar, p.sinir.count > 1 else {
+            return String(format: String(localized: "Zemin düz ölçüldü: sert zemini %%%.0f eğimle tek bir kenara (gidere / bahçeye) yönlendir."), Arazi.doseme)
+        }
+        let k = "\(p.sinir[i].ad)–\(p.sinir[(i + 1) % p.sinir.count].ad)"
+        return String(format: String(localized: "Döşeme eğimi %%%.0f, su %@ kenarına (kanal burada)."), Arazi.doseme, k)
     }
 
     private var dipnot: String {
@@ -123,7 +146,7 @@ struct AltyapiEkrani: View {
     private func baglama(_ yol: WritableKeyPath<OlcumKaydi.AltyapiKaydi, Bool>) -> Binding<Bool> {
         Binding(get: { ayar[keyPath: yol] }, set: { yeni in
             guard var k = kayit else { return }
-            var a = k.altyapi ?? .init()
+            var a = k.altyapi ?? ProjeHesap.varsayilanAyar(k)
             a[keyPath: yol] = yeni
             k.altyapi = a
             kaydet(k)
@@ -132,7 +155,7 @@ struct AltyapiEkrani: View {
 
     private func hedefKaydet() {
         guard var k = kayit else { return }
-        var a = k.altyapi ?? .init()
+        var a = k.altyapi ?? ProjeHesap.varsayilanAyar(k)
         let t = hedefMetin.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "−", with: "-").trimmingCharacters(in: .whitespaces)
         a.hedefKot = t.isEmpty ? nil : Double(t)
         if !t.isEmpty, a.hedefKot == nil { hata = String(localized: "Kot sayı olmalı, ör. -0.10"); return }
@@ -147,7 +170,7 @@ struct AltyapiEkrani: View {
     private func yukle() {
         guard var k = try? Depo.oku(klasor) else { hata = String(localized: "Ölçüm okunamadı."); return }
         if k.altyapi == nil {                    // ilk açılış: varsayılan işler kaydedilir (adım tamamlandı sayılır)
-            k.altyapi = .init()
+            k.altyapi = ProjeHesap.varsayilanAyar(k)
             try? Depo.kaydet(k, klasor: klasor)
         }
         kayit = k

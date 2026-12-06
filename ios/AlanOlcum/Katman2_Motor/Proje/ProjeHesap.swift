@@ -91,8 +91,14 @@ enum ProjeHesap {
     }
 
     static func ayar(_ k: OlcumKaydi) -> Altyapi.Ayar {
-        let a = k.altyapi ?? .init()
+        let a = k.altyapi ?? varsayilanAyar(k)
         return .init(zeminHazirligi: a.zeminHazirligi, drenaj: a.drenaj, sulama: a.sulama, aydinlatma: a.aydinlatma)
+    }
+
+    /// İlk açılış: bahçede tüm işler açık; kış bahçesi / teras / balkonda kapalı (kullanıcı açar).
+    static func varsayilanAyar(_ k: OlcumKaydi) -> OlcumKaydi.AltyapiKaydi {
+        let b = k.projeTuru == .bahce
+        return .init(zeminHazirligi: b, drenaj: b, sulama: b, aydinlatma: b, hedefKot: nil)
     }
 
     static func altyapi(_ k: OlcumKaydi, analiz an: Arazi.Analiz? = nil) -> Altyapi.Sonuc {
@@ -109,7 +115,8 @@ enum ProjeHesap {
     /// Teklifin tüm kalemleri: proje (bölgeler, donatı) + altyapı + hafriyat + GPT'nin verdiği bitki/donatı adetleri.
     static func kalemler(_ k: OlcumKaydi) -> [Teklif.Kalem] {
         var l = BolgeEditoru.kalemler(k)
-        l += altyapi(k).kalemler
+        // Altyapı yalnız 3 · Altyapı adımında seçimler kaydedildiyse teklife girer
+        if k.altyapi != nil { l += altyapi(k).kalemler }
         if let h = hafriyat(k) {
             let y = { (v: Double) in (v * 100).rounded() / 100 }
             if h.kaziM3 > 0.004 { l.append(.init(ad: String(localized: "Hafriyat (kazı, hedef kota)"), miktar: y(h.kaziM3), birim: "m³", birimFiyat: 0)) }

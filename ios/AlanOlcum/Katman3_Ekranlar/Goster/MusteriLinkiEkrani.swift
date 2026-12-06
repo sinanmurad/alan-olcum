@@ -17,7 +17,7 @@ struct MusteriLinkiEkrani: View {
                 Section {
                     Toggle("Teklif tutarını da göster", isOn: $fiyatli)
                 } footer: {
-                    Text("Fiyatlar 3 · Teklif ekranında girdiğin birim fiyatlardan gelir.")
+                    Text("Fiyatlar 4 · Sunum → Teklif ekranında girdiğin birim fiyatlardan gelir.")
                 }
                 if let link {
                     Section {

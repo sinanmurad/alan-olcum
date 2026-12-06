@@ -187,7 +187,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         zeminKotu = BolgeKatmani.zemin(k)
         bolgeVar = !(k.bolgeler ?? []).isEmpty
         // Konsepti fotoğraf açısından zemine yansıtmak güvenilir değil (kırık "halı" görüntüsü): varsayılan kapalı.
-        // Sahada gösterilen, 2 · Çiz'de çizilen bölgelerdir.
+        // Sahada gösterilen, 2 · Proje'de çizilen bölgelerdir.
         yansitma = false
         bolgeleriKur()
         let parca = zeminiKur() + (k.bolgeler?.count ?? 0)
@@ -604,12 +604,6 @@ struct SahaGosterimi: View {
                         HStack(spacing: 10) {
                             Button { m.bolgeCizimBaslat() } label: { Label("Bölge çiz", systemImage: "pencil.and.outline").font(.footnote) }
                                 .buttonStyle(.bordered)
-                            if !m.konseptliFotolar.isEmpty {
-                                Menu {
-                                    ForEach(m.konseptliFotolar, id: \.self) { f in Button(f) { fotoOpak = 0; m.fotoNoktasiAc(f) } }
-                                } label: { Label("Fotoğraf noktası", systemImage: "photo.on.rectangle").font(.footnote) }
-                                .buttonStyle(.bordered)
-                            }
                             Spacer()
                         }
                         HStack {
@@ -632,11 +626,11 @@ struct SahaGosterimi: View {
                         }
                         Picker("", selection: $m.konseptGorunur) {
                             Text("Mevcut hali").tag(false)
-                            Text("Konsept").tag(true)
+                            Text("Proje").tag(true)
                         }
                         .pickerStyle(.segmented)
                         if !m.bolgeVar {
-                            Text("Zemin tasarımı yok. Önce proje ekranında 2 · Çiz'de zemini ve bölgeleri çiz; burada gerçek ölçüsünde döşenir.")
+                            Text("Zemin tasarımı yok. Önce proje ekranında 2 · Proje'de zemini ve bölgeleri çiz; burada gerçek ölçüsünde döşenir.")
                                 .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
                         }
                         HStack {
@@ -656,7 +650,6 @@ struct SahaGosterimi: View {
                                 Label("Zemine oturt (ekran ortasındaki zemine)", systemImage: "arrow.down.to.line")
                             }
                             .font(.footnote)
-                            Toggle("Konsept baş aşağı görünüyorsa çevir", isOn: $m.vCevir).font(.footnote)
                         }
                         .font(.footnote)
                     }

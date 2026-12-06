@@ -210,7 +210,7 @@ struct BolgeEditoru: View {
             altSatir
             aracCubugu
         }
-        .navigationTitle("2 · Çiz")
+        .navigationTitle("2 · Proje")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -741,7 +741,6 @@ struct BolgeEditoru: View {
         func kirinti(_ i: Int) -> Bool { a[i] < 0.05 && Bolge.alan(plan(liste[i])) * o * o < 0.3 }
         if a.count >= liste.count, var k = kayit, liste.indices.contains(where: kirinti) {
             let kalan = liste.indices.filter { !kirinti($0) }.map { liste[$0] }
-            kayitAl()
             k.bolgeler = kalan
             kayit = k
             kaydet()

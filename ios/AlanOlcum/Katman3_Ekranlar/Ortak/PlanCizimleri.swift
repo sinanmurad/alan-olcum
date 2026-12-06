@@ -128,7 +128,11 @@ enum PlanPDF {
             let planAlani = CGRect(x: 30, y: 70, width: 560, height: 495)
             cg.setStrokeColor(UIColor.lightGray.cgColor)
             cg.stroke(planAlani)
-            let cizici = ImageRenderer(content: PlanCizimi(plan: p).frame(width: planAlani.width, height: planAlani.height))
+            var hv = HalihazirCizim.veri(k)
+            hv.analiz = ProjeHesap.analiz(k)
+            let cizici = ImageRenderer(content: HalihazirPlanGorunumu(veri: hv)
+                .frame(width: planAlani.width, height: planAlani.height)
+                .environment(\.colorScheme, .light))
             cizici.scale = 3
             let gorsel = cizici.uiImage ?? UIImage()
             gorsel.draw(in: planAlani)
@@ -165,5 +169,17 @@ enum PlanPDF {
             ("Alan Ölçüm · ARKit ölçümü; kotlar sıfır noktasına göredir (m)." as NSString)
                 .draw(at: CGPoint(x: 30, y: 572), withAttributes: [.font: UIFont.systemFont(ofSize: 8), .foregroundColor: UIColor.gray])
         }
+    }
+}
+
+/// Halihazır planı (mevcut ögeler, fotoğraf noktaları, su yönü dahil) — PDF için beyaz zeminde.
+struct HalihazirPlanGorunumu: View {
+    let veri: HalihazirCizim.Veri
+    var body: some View {
+        GeometryReader { geo in
+            let d = PlanDonusum(plan: veri.plan, boyut: geo.size)
+            Canvas { ctx, _ in HalihazirCizim.ciz(ctx, veri, d) }
+        }
+        .background(Color.white)
     }
 }
