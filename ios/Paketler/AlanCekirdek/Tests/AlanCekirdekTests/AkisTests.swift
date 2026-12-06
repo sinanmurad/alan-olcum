@@ -65,6 +65,15 @@ final class AkisTests: XCTestCase {
         XCTAssertEqual(o.genelToplam, beklenen * 1.2, accuracy: 0.05)
     }
 
+    func testYolGenisligiSonradanDegisir() {
+        // Aynı orta çizgiden 1 m ve 1,5 m yol: alan genişlikle orantılı büyür
+        let merkez = Cizim.yumusat(titrek([(2.4, -0.3), (2.3, 2.0), (2.2, 4.5)]))
+        let a1 = Cizim.yol(iz: merkez, genislik: 1.0, sinir: sinir, yumusatilsin: false).map(Bolge.alan).reduce(0, +)
+        let a15 = Cizim.yol(iz: merkez, genislik: 1.5, sinir: sinir, yumusatilsin: false).map(Bolge.alan).reduce(0, +)
+        XCTAssertEqual(a15 / a1, 1.5, accuracy: 0.12)
+        XCTAssertEqual(Cizim.uzunluk([(0, 0), (3, 4), (3, 6)]), 7, accuracy: 1e-9)
+    }
+
     func testYolSinirDisindaysaBos() {
         XCTAssertTrue(Cizim.yol(iz: [(10, 10), (12, 12)], genislik: 1, sinir: sinir).isEmpty)
     }

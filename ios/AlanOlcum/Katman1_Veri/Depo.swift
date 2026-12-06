@@ -78,6 +78,11 @@ struct OlcumKaydi: Codable {
         var yukseklik: Double? = nil     // yükseltilmiş yatak / basamak (m); nil = zemin seviyesi
         var bordur: String? = nil        // kenar bordürü malzemesi (nil = yok)
         var ad: String? = nil
+        /// Yol çiziminden geldiyse: orta çizgi (dünya [x, z]), genişlik (m) ve aynı yolun parçalarını bağlayan grup.
+        /// Genişlik sonradan yazılınca bölge bu çizgiden yeniden üretilir. Eski kayıtlarda yok.
+        var yolCizgisi: [[Double]]? = nil
+        var yolGenislik: Double? = nil
+        var yolGrubu: String? = nil
     }
 
     static func durumMetni(_ d: Dogrulama) -> String {

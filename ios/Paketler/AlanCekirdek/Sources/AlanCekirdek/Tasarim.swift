@@ -33,10 +33,18 @@ public enum Cizim {
     }
 
     /// Ortasından çizgi çekilen yol (genişlik metre): uçlar yuvarlak, sınırla kesilir.
-    public static func yol(iz: [Bolge.N2], genislik: Double, sinir: [Bolge.N2]) -> [[Bolge.N2]] {
-        let c = yumusat(iz)
+    public static func yol(iz: [Bolge.N2], genislik: Double, sinir: [Bolge.N2], yumusatilsin: Bool = true) -> [[Bolge.N2]] {
+        let c = yumusatilsin ? yumusat(iz) : iz
         guard !c.isEmpty, genislik > 0 else { return [] }
         return Bolge.izgaraBolgesi(sinir: sinir, tolerans: elTolerans) { Bolge.cizgiyeUzaklik($0, c) <= genislik / 2 }
+    }
+
+    /// Kırık çizginin uzunluğu (m).
+    public static func uzunluk(_ c: [Bolge.N2]) -> Double {
+        guard c.count > 1 else { return 0 }
+        return (1..<c.count).reduce(0) { t, i in
+            t + ((c[i].x - c[i - 1].x) * (c[i].x - c[i - 1].x) + (c[i].y - c[i - 1].y) * (c[i].y - c[i - 1].y)).squareRoot()
+        }
     }
 
     /// Fotoğrafın üstünde işaretlenen yer → plan bölgesi.

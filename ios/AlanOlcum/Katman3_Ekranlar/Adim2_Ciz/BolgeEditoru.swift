@@ -17,6 +17,9 @@ struct BolgeEditoru: View {
     @State private var fotoAcik = false
     @State private var hesapliyor = false
     @State private var bekleyenFoto: FotoCizimEkrani.Sonuc?
+    @State private var olcuGiris = false
+    @State private var olcuMetni = ""
+    @State private var olcuHedef: String?            // nil: çizilecek yolun genişliği; dolu: o yol bölgesi
     @State private var secili: String?
     @State private var mod: Mod = .bos
     @State private var cizim: [Bolge.N2] = []
@@ -93,6 +96,23 @@ struct BolgeEditoru: View {
         .foregroundStyle(secili ? Color.green : Color.primary)
     }
 
+    /// Seçili yolun ölçüsü: genişliğe dokun → yaz; − / + ile 10 cm adım. Uzunluk orta çizgiden.
+    private func yolSatiri(_ b: OlcumKaydi.KayitliBolge, _ g: Double) -> some View {
+        let uzunluk = eksen.map { e in Cizim.uzunluk((b.yolCizgisi ?? []).filter { $0.count == 2 }.map { e.plana($0[0], $0[1]) }) } ?? 0
+        return HStack(spacing: 8) {
+            Text("Genişlik").font(.subheadline)
+            Button { olcuSor(b.id, g) } label: {
+                Text("\(Int((g * 100).rounded())) cm").font(.headline).monospacedDigit()
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+            }
+            Button { yolGenislikAyarla(b.id, g - 0.1) } label: { Image(systemName: "minus.circle.fill").font(.title2) }
+            Button { yolGenislikAyarla(b.id, g + 0.1) } label: { Image(systemName: "plus.circle.fill").font(.title2) }
+            Spacer()
+            Text(String(format: String(localized: "Uzunluk %.2f m"), uzunluk)).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
     /// Plan altındaki tek satır: seçili bölge varsa onun işlemleri, yoksa özet + teklif.
     @ViewBuilder private var altSatir: some View {
         if koseDuzenle {
@@ -101,6 +121,7 @@ struct BolgeEditoru: View {
         } else if let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
             let m = Malzemeler.malzeme(b.malzeme)
             let i = bolgeler.firstIndex { $0.id == id } ?? 0
+            VStack(spacing: 8) {
             HStack(spacing: 10) {
                 Button { yeniler = []; malzemeAcik = true } label: {
                     HStack(spacing: 8) {
@@ -118,11 +139,20 @@ struct BolgeEditoru: View {
                 Button(role: .destructive) { sil(id) } label: { Image(systemName: "trash").font(.title3) }
                 Button { secili = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
             }
+            if let g = b.yolGenislik { yolSatiri(b, g) }
+            }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Color(.secondarySystemBackground))
         } else if mod == .yol {
-            Stepper(value: $yolGenislik, in: 0.3...6, step: 0.1) {
-                Text("Yol genişliği: \(Int((yolGenislik * 100).rounded())) cm").font(.subheadline.weight(.semibold))
+            HStack {
+                Text("Yol genişliği").font(.subheadline)
+                Button { olcuSor(nil, yolGenislik) } label: {
+                    Text("\(Int((yolGenislik * 100).rounded())) cm").font(.headline).monospacedDigit()
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+                }
+                Spacer()
+                Stepper("", value: $yolGenislik, in: 0.2...10, step: 0.1).labelsHidden()
             }
             .padding(.horizontal, 14).padding(.vertical, 6)
         } else if mod == .serbest || mod == .dikdortgen || mod == .daire {
@@ -235,6 +265,11 @@ struct BolgeEditoru: View {
                 kaydet()
             }
         }
+        .alert("Yol genişliği (cm)", isPresented: $olcuGiris) {
+            TextField("ör. 120", text: $olcuMetni).keyboardType(.decimalPad)
+            Button("Vazgeç", role: .cancel) {}
+            Button("Uygula") { olcuUygula() }
+        } message: { Text("Genişliği santimetre olarak yaz. Yol aynı çizgi üzerinde yeniden çizilir.") }
         .alert("Bilgi", isPresented: Binding(get: { bilgi != nil }, set: { if !$0 { bilgi = nil } })) {
             Button("Tamam", role: .cancel) {}
         } message: { Text(bilgi ?? "") }
@@ -292,6 +327,48 @@ struct BolgeEditoru: View {
         kaydet()
     }
 
+    // MARK: - Yol genişliği (sonradan, elle yazılarak)
+
+    /// Yolu aynı orta çizgiden yeni genişlikle yeniden üretir; malzeme, renk, bordür korunur.
+    private func yolGenislikAyarla(_ id: String, _ g: Double) {
+        guard var k = kayit, let e = eksen, var l = k.bolgeler,
+              let b = l.first(where: { $0.id == id }), let cizgi = b.yolCizgisi, cizgi.count >= 1 else { return }
+        let g = min(max(g, 0.2), 10)
+        let merkez = cizgi.filter { $0.count == 2 }.map { e.plana($0[0], $0[1]) }
+        let parcalar = Cizim.yol(iz: merkez, genislik: g, sinir: sinirPlan, yumusatilsin: false)
+        guard !parcalar.isEmpty else { return }
+        kayitAl()
+        let grup = b.yolGrubu ?? b.id
+        let yer = l.firstIndex { ($0.yolGrubu ?? $0.id) == grup } ?? l.count
+        l.removeAll { ($0.yolGrubu ?? $0.id) == grup }
+        var yeni: [OlcumKaydi.KayitliBolge] = []
+        for p in parcalar {
+            var y = b
+            y.id = yeni.isEmpty ? b.id : UUID().uuidString     // seçim kaybolmasın
+            y.noktalar = p.map { let w = e.dunyaya($0); return [w.x, w.z] }
+            y.yolGenislik = g
+            y.yolGrubu = grup
+            yeni.append(y)
+        }
+        l.insert(contentsOf: yeni, at: min(yer, l.count))
+        k.bolgeler = l
+        kayit = k
+        secili = b.id
+        kaydet()
+    }
+
+    private func olcuSor(_ hedef: String?, _ g: Double) {
+        olcuHedef = hedef
+        olcuMetni = "\(Int((g * 100).rounded()))"
+        olcuGiris = true
+    }
+
+    private func olcuUygula() {
+        let t = olcuMetni.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
+        guard let cm = Double(t), cm > 0 else { return }
+        if let id = olcuHedef { yolGenislikAyarla(id, cm / 100) } else { yolGenislik = min(max(cm / 100, 0.2), 10) }
+    }
+
     // MARK: - Fotoğrafta işaretleme → plan bölgesi
 
     private func fotodanEkle(_ s: FotoCizimEkrani.Sonuc) async {
@@ -316,13 +393,19 @@ struct BolgeEditoru: View {
     }
 
     /// Çizimden çıkan parçaları ekler; hepsi seçili olur ve malzeme seçici açılır.
-    private func yeniParcalar(_ parcalar: [[Bolge.N2]], varsayilan: String) {
+    private func yeniParcalar(_ parcalar: [[Bolge.N2]], varsayilan: String, yol: ([Bolge.N2], Double)? = nil) {
         guard var k = kayit, let e = eksen else { return }
         kayitAl()
         var ids: [String] = []
+        let grup = UUID().uuidString
         for p in parcalar where p.count >= 3 && Bolge.alan(p) > 0.01 {
-            let b = OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: varsayilan,
+            var b = OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: varsayilan,
                                             noktalar: p.map { let w = e.dunyaya($0); return [w.x, w.z] })
+            if let (merkez, g) = yol {
+                b.yolCizgisi = merkez.map { let w = e.dunyaya($0); return [w.x, w.z] }
+                b.yolGenislik = g
+                b.yolGrubu = grup
+            }
             k.bolgeler = (k.bolgeler ?? []) + [b]
             ids.append(b.id)
         }
@@ -383,15 +466,21 @@ struct BolgeEditoru: View {
             }
             ctx.stroke(p, with: .color(b.id == secili ? .yellow : .black.opacity(0.35)), lineWidth: b.id == secili ? 2.5 : 1)
         }
-        // Bölge etiketleri: ad + m²
-        for (i, b) in bolgeler.enumerated() {
+        // Bölge etiketleri: ad + m² (üst üste binmesin: çakışırsa aşağı kayar)
+        var konan: [CGRect] = []
+        for (i, b) in bolgeler.enumerated().reversed() {
             let c = plan(b)
             guard c.count >= 3, i < alanlar.count, alanlar[i] > 0.4 else { continue }
             let m = Malzemeler.malzeme(b.malzeme)
             let ad = m.karo != nil ? m.tamAd(ebat: b.ebatCm, renk: nil) : m.ad
             let t = Text("\(ad)\n\(String(format: "%.1f", alanlar[i])) m²").font(.caption2.weight(.bold)).foregroundColor(.white)
-            let p = d.ekran(merkez(c))
-            ctx.fill(Path(roundedRect: CGRect(x: p.x - 62, y: p.y - 15, width: 124, height: 30), cornerRadius: 6), with: .color(.black.opacity(0.45)))
+            var p = d.ekran(merkez(c))
+            var kutu = CGRect(x: p.x - 70, y: p.y - 17, width: 140, height: 34)
+            for _ in 0..<6 where konan.contains(where: { $0.intersects(kutu) }) {
+                p.y += 38; kutu.origin.y += 38
+            }
+            konan.append(kutu)
+            ctx.fill(Path(roundedRect: kutu, cornerRadius: 6), with: .color(.black.opacity(0.5)))
             ctx.draw(t, at: p)
         }
         ctx.stroke(s, with: .color(.green), lineWidth: 2)
@@ -486,11 +575,13 @@ struct BolgeEditoru: View {
             let cizilen = iz, genislik = yolGenislik, kement = mod == .kement
             iz = []
             guard cizilen.count >= 2 else { return }
+            let merkez = Cizim.yumusat(cizilen)
             let parcalar = kement
                 ? Cizim.alan(iz: cizilen, sinir: sinirPlan)
-                : Cizim.yol(iz: cizilen, genislik: genislik, sinir: sinirPlan)
+                : Cizim.yol(iz: merkez, genislik: genislik, sinir: sinirPlan, yumusatilsin: false)
             guard !parcalar.isEmpty else { bilgi = String(localized: "Çizdiğin yer ölçülen sınırın (yeşil çizgi) içine düşmedi."); return }
-            yeniParcalar(parcalar, varsayilan: kement ? sonMalzeme : "kilit_parke")   // hepsi seçili, malzeme seçici açılır
+            // hepsi seçili, malzeme seçici açılır; yolun orta çizgisi saklanır (genişlik sonradan yazılabilsin)
+            yeniParcalar(parcalar, varsayilan: kement ? sonMalzeme : "kilit_parke", yol: kement ? nil : (merkez, genislik))
             return
         }
         if suruklenen != nil { kaydet(); return }
