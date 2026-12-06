@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><title>aktar</title>
+<script>
+(async () => {
+  const hedef = window.opener || window.parent;
+  const dil = new URLSearchParams(location.search).get('dil') || 'tr';
+  const dosyalar = [];
+  for (let i = 1; i <= 6; i++) {
+    const r = await fetch(`${dil}_${i}.png?v=4`);
+    dosyalar.push({ ad: `${dil}_${i}.png`, veri: await r.arrayBuffer() });
+  }
+  hedef.postMessage({ tur: 'magaza', dil, dosyalar }, '*', dosyalar.map(d => d.veri));
+  document.body.textContent = 'gönderildi';
+})();
+</script>
