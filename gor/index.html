@@ -189,7 +189,7 @@ const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI / 2.05; orbit.minDistance = 1; orbit.maxDistance = boy * 5;
 camera.position.set(0, boy * 0.95, boy * 1.05); orbit.target.set(0, 0, 0);
 let yuru = false, yon = 0, son = null;
-const goz = new THREE.Vector3(0, 1.6, boy * 0.3);
+const goz = new THREE.Vector3(0, 1.6, boy * 0.55);
 function moda(y) {
   yuru = y; orbit.enabled = !y;
   $('kus').classList.toggle('acik', !y); $('yuru').classList.toggle('acik', y); $('ipucu').style.display = y ? 'block' : 'none';
@@ -256,7 +256,7 @@ function harita() {
 
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 renderer.setAnimationLoop(() => {
-  if (yuru) { camera.position.copy(goz); camera.rotation.set(-0.12, yon, 0, 'YXZ'); } else orbit.update();
+  if (yuru) { camera.position.copy(goz); camera.rotation.set(-0.22, yon, 0, 'YXZ'); } else orbit.update();
   harita();
   renderer.render(scene, camera);
 });

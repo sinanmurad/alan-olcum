@@ -139,7 +139,7 @@ struct TasarimUcBoyut: View {
             g.camera?.zNear = 0.05
             g.camera?.zFar = Double(boy * 10)
             g.camera?.fieldOfView = 70
-            g.simdPosition = SIMD3<Float>(0, 1.6, (mx.z - mn.z) * 0.35)
+            g.simdPosition = SIMD3<Float>(0, 1.6, (mx.z - mn.z) * 0.55)
             s.rootNode.addChildNode(g)
             sinir = (mn, mx)
             kayma = ky
@@ -153,7 +153,7 @@ struct TasarimUcBoyut: View {
     }
 
     private func gozAyarla() {
-        goz?.simdEulerAngles = SIMD3<Float>(-0.12, yon, 0)
+        goz?.simdEulerAngles = SIMD3<Float>(-0.22, yon, 0)
     }
 
     private func yuruHareket(_ t: CGSize) {
