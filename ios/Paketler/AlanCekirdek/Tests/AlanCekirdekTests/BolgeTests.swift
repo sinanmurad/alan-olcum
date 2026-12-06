@@ -69,4 +69,20 @@ final class BolgeTests: XCTestCase {
         XCTAssertEqual(t, 12, accuracy: 1e-6)
         XCTAssertTrue(a.konum.allSatisfy { abs($0.y - 0.1 * $0.x) < 1e-9 })
     }
+
+    func testSadelestirMerdiveni() {
+        // 45° merdiven kenarlı üçgen: sadeleşince birkaç köşe kalır, alan korunur
+        var c: [Bolge.N2] = [(0, 0), (5, 0)]
+        for k in 0..<10 { c.append((5 - Double(k) * 0.5, Double(k) * 0.5 + 0.5)); c.append((5 - Double(k + 1) * 0.5, Double(k) * 0.5 + 0.5)) }
+        let s = Bolge.sadelestir(c, tolerans: 0.3)
+        XCTAssertLessThanOrEqual(s.count, 5)
+        XCTAssertEqual(Bolge.alan(s), Bolge.alan(c), accuracy: 1.0)
+    }
+
+    func testCogunlukSuzgeci() {
+        var e = [Int](repeating: 1, count: 25)
+        e[12] = 7                                   // ortada tek gürültü
+        let s = Bolge.cogunlukSuzgeci(e, w: 5, h: 5)
+        XCTAssertEqual(s[12], 1)
+    }
 }

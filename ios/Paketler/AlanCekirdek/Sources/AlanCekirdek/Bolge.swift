@@ -188,6 +188,53 @@ public enum Bolge {
         return sonuc
     }
 
+    /// Kapalı çokgeni sadeleştirir (Douglas–Peucker): `tolerans` metreden az sapan köşeler atılır.
+    public static func sadelestir(_ c: [N2], tolerans t: Double) -> [N2] {
+        guard c.count > 4 else { return c }
+        func dp(_ p: [N2]) -> [N2] {
+            guard p.count > 2 else { return p }
+            let a = p.first!, b = p.last!
+            let dx = b.x - a.x, dy = b.y - a.y, l = max((dx * dx + dy * dy).squareRoot(), 1e-12)
+            var en = 0.0, k = 0
+            for i in 1..<(p.count - 1) {
+                let d = abs((p[i].x - a.x) * dy - (p[i].y - a.y) * dx) / l
+                if d > en { en = d; k = i }
+            }
+            if en <= t { return [a, b] }
+            let sol = dp(Array(p[0...k])), sag = dp(Array(p[k...]))
+            return Array(sol.dropLast()) + sag
+        }
+        // En uzak iki köşeden ikiye böl (kapalı çokgen)
+        var uzak = 0, enUzak = 0.0
+        for i in 1..<c.count {
+            let d = (c[i].x - c[0].x) * (c[i].x - c[0].x) + (c[i].y - c[0].y) * (c[i].y - c[0].y)
+            if d > enUzak { enUzak = d; uzak = i }
+        }
+        let ilk = dp(Array(c[0...uzak])), ikinci = dp(Array(c[uzak...]) + [c[0]])
+        let sonuc = Array(ilk.dropLast()) + Array(ikinci.dropLast())
+        return sonuc.count >= 3 ? sonuc : c
+    }
+
+    /// Etiket ızgarasında çoğunluk süzgeci (3×3): tek tük gürültü hücrelerini komşularının etiketine çevirir.
+    public static func cogunlukSuzgeci(_ e: [Int], w: Int, h: Int, gecis: Int = 2) -> [Int] {
+        var a = e
+        for _ in 0..<gecis {
+            var b = a
+            for y in 0..<h { for x in 0..<w where a[y * w + x] >= 0 {
+                var say: [Int: Int] = [:]
+                for dy in -1...1 { for dx in -1...1 {
+                    let xx = x + dx, yy = y + dy
+                    guard xx >= 0, yy >= 0, xx < w, yy < h else { continue }
+                    let v = a[yy * w + xx]
+                    if v >= 0 { say[v, default: 0] += 1 }
+                } }
+                if let en = say.max(by: { $0.value < $1.value }), en.value >= 5 { b[y * w + x] = en.key }
+            } }
+            a = b
+        }
+        return a
+    }
+
     // MARK: - Döşeme ağı
 
     /// Bölgeyi doku aralığına hizalı küçük hücrelere böler; her hücrede doku koordinatı 0…1 kalır

@@ -23,6 +23,7 @@ struct BolgeEditoru: View {
     @State private var alanlar: [Double] = []
     @State private var bilgi: String?
     @State private var oneriyor = false
+    @State private var tumunuSil = false
     @AppStorage("sonMalzeme") private var sonMalzeme = "porselen"
 
     private var eksen: Bolge.Eksen? { kayit.map { Bolge.Eksen(sinir: $0.sinir) } }
@@ -64,6 +65,15 @@ struct BolgeEditoru: View {
             }
         }
         .sheet(isPresented: $seritAcik) { seritSayfasi }
+        .confirmationDialog("Tüm bölgeler silinsin mi?", isPresented: $tumunuSil, titleVisibility: .visible) {
+            Button("Hepsini sil", role: .destructive) {
+                guard var k = kayit else { return }
+                k.bolgeler = []
+                kayit = k
+                secili = nil
+                kaydet()
+            }
+        }
         .alert("Bilgi", isPresented: Binding(get: { bilgi != nil }, set: { if !$0 { bilgi = nil } })) {
             Button("Tamam", role: .cancel) {}
         } message: { Text(bilgi ?? "") }
@@ -122,8 +132,8 @@ struct BolgeEditoru: View {
         if let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
             for q in plan(b) {
                 let e = d.ekran(q)
-                ctx.fill(Path(ellipseIn: CGRect(x: e.x - 8, y: e.y - 8, width: 16, height: 16)), with: .color(.yellow))
-                ctx.stroke(Path(ellipseIn: CGRect(x: e.x - 8, y: e.y - 8, width: 16, height: 16)), with: .color(.black), lineWidth: 1)
+                ctx.fill(Path(ellipseIn: CGRect(x: e.x - 6, y: e.y - 6, width: 12, height: 12)), with: .color(.yellow))
+                ctx.stroke(Path(ellipseIn: CGRect(x: e.x - 6, y: e.y - 6, width: 12, height: 12)), with: .color(.black), lineWidth: 1)
             }
         }
         // Süren çizim
@@ -359,6 +369,13 @@ struct BolgeEditoru: View {
                 Button { kopyala(b.id) } label: { Label("Kopyala", systemImage: "plus.square.on.square") }
             }
             .buttonStyle(.borderless)
+            if b.noktalar.count > 8 {
+                Button {
+                    guard let e = eksen else { return }
+                    let p = Bolge.sadelestir(plan(b), tolerans: 0.15)
+                    degistir(b.id) { $0.noktalar = p.map { let w = e.dunyaya($0); return [w.x, w.z] } }
+                } label: { Label("Köşeleri sadeleştir (\(b.noktalar.count) köşe)", systemImage: "wand.and.rays") }
+            }
             Button(role: .destructive) { sil(b.id) } label: { Label("Bölgeyi sil", systemImage: "trash") }
             Button("Seçimi bırak") { secili = nil }
         }
@@ -398,6 +415,11 @@ struct BolgeEditoru: View {
             }
         }
         if oneriyor { Section { HStack { ProgressView(); Text("Konsept görseli inceleniyor…") } } }
+        if !bolgeler.isEmpty {
+            Section {
+                Button(role: .destructive) { tumunuSil = true } label: { Label("Tüm bölgeleri sil", systemImage: "trash") }
+            }
+        }
     }
 
     private var seritSayfasi: some View {
@@ -456,13 +478,13 @@ struct BolgeEditoru: View {
         guard let k = kayit, let foto = k.fotograflar?.first(where: { $0.ad == fotoAdi }),
               let kons = k.konseptler?.first(where: { $0.foto == fotoAdi }),
               let ham = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage,
-              let ag = ZeminKatmani.ag(k) else { bilgi = String(localized: "Bu fotoğraf için konsept ya da kapalı sınır yok."); return }
+              k.kapali else { bilgi = String(localized: "Bu fotoğraf için konsept ya da kapalı sınır yok."); return }
         oneriyor = true
         defer { oneriyor = false }
-        let objeler = k.objeler ?? []
-        let sonuc = await Task.detached { BolgeEditoru.oneriler(ham: ham, foto: foto, ag: ag, objeler: objeler) }.value
-        guard var kk = kayit, !sonuc.isEmpty else { bilgi = String(localized: "Konseptte ayırt edilebilir zemin bölgesi bulunamadı."); return }
-        for (n, m, r) in sonuc {
+        let sonuc = await Task.detached { BolgeEditoru.oneriler(k: k, ham: ham, foto: foto) }.value
+        guard var kk = kayit, let e = eksen, !sonuc.isEmpty else { bilgi = String(localized: "Konseptte ayırt edilebilir zemin bölgesi bulunamadı."); return }
+        for (p, m, r) in sonuc {
+            let n = p.map { q -> [Double] in let w = e.dunyaya(q); return [w.x, w.z] }
             kk.bolgeler = (kk.bolgeler ?? []) + [.init(id: UUID().uuidString, malzeme: m, noktalar: n, renk: r)]
         }
         kayit = kk
@@ -472,52 +494,68 @@ struct BolgeEditoru: View {
 }
 
 extension BolgeEditoru {
-    /// Konsept görselinden bölge önerileri: (köşeler [x, z], malzeme, renk).
-    static func oneriler(ham: CGImage, foto: OlcumKaydi.KayitliFoto, ag: ZeminAgi, objeler: [OlcumKaydi.KayitliObje]) -> [([[Double]], String, String?)] {
-        let gorsel = KonseptTemizleme.temiz(ham, kamera: foto.kamera, objeler: objeler)
+    /// Konsept görselinden bölge önerileri (plan koordinatında): en yaygın malzeme tüm alanı kaplar (ana zemin),
+    /// diğerleri sadeleştirilmiş adacıklar olarak üstüne gelir. Izgara plana hizalı, 25 cm.
+    static func oneriler(k: OlcumKaydi, ham: CGImage, foto: OlcumKaydi.KayitliFoto) -> [([Bolge.N2], String, String?)] {
+        let eksen = Bolge.Eksen(sinir: k.sinir)
+        let sinir = k.sinir.map { eksen.plana($0.x, $0.z) }
+        guard sinir.count >= 3 else { return [] }
+        let zemin = BolgeKatmani.zemin(k)
+        let gorsel = KonseptTemizleme.temiz(ham, kamera: foto.kamera, objeler: k.objeler ?? [])
         guard let ornek = PikselOrnekleyici(gorsel, enBoy: 640) else { return [] }
-        let uvler: [(Double, Double)?] = ag.hucreler.map { h in
-            guard let (u, v) = foto.kamera.portreUV(h), (0...1).contains(u), (0...1).contains(v) else { return nil }
-            return (u, v)
-        }
-        let renkler: [Kumeleme.Renk?] = uvler.map { $0.map { ornek.renk(u: $0.0, v: $0.1) } }
-        var kumeler: [String: Set<[Int]>] = [:]
-        if let harita = Segmentasyon.calistir(gorsel) {
-            // Yapay zekâ: her hücrenin ne olduğu (çim, döşeme, toprak…); zemin olmayanlar atlanır.
-            for (n, uv) in uvler.enumerated() {
-                guard let uv, let ad = harita.ad(u: uv.0, v: uv.1), let sec = Segmentasyon.malzeme(ad) else { continue }
-                let m = sec.0
-                var r = sec.1
-                if m == "porselen", let c = renkler[n] { r = BolgeEditoru.porselenRengi(c) }
-                let ij = ag.hucreIndeksleri[n]
-                kumeler["\(m)|\(r ?? "")", default: []].insert([ij.0, ij.1])
+        let harita = Segmentasyon.calistir(gorsel)
+        let h = 0.25
+        let x0 = sinir.map(\.x).min()!, y0 = sinir.map(\.y).min()!
+        let w = Int(((sinir.map(\.x).max()! - x0) / h).rounded(.up)), hh = Int(((sinir.map(\.y).max()! - y0) / h).rounded(.up))
+        guard w > 0, hh > 0, w * hh < 400_000 else { return [] }
+        var anahtarlar: [String] = []
+        func dizin(_ a: String) -> Int { if let i = anahtarlar.firstIndex(of: a) { return i }; anahtarlar.append(a); return anahtarlar.count - 1 }
+        var etiket = [Int](repeating: -1, count: w * hh)
+        var renkKume: [Kumeleme.Renk] = [], renkHucre: [Int] = []
+        for j in 0..<hh { for i in 0..<w {
+            let c: Bolge.N2 = (x0 + (Double(i) + 0.5) * h, y0 + (Double(j) + 0.5) * h)
+            guard Bolge.icinde(c, sinir) else { continue }
+            let d = eksen.dunyaya(c)
+            guard let (u, v) = foto.kamera.portreUV(Nokta(d.x, zemin.deger(d.x, d.z), d.z)), (0...1).contains(u), (0...1).contains(v) else { continue }
+            let renk = ornek.renk(u: u, v: v)
+            if let harita {
+                guard let ad = harita.ad(u: u, v: v), let sec = Segmentasyon.malzeme(ad) else { continue }
+                let r = sec.0 == "porselen" ? porselenRengi(renk) : sec.1
+                etiket[j * w + i] = dizin("\(sec.0)|\(r ?? "")")
+            } else {
+                renkKume.append(renk); renkHucre.append(j * w + i)
             }
-        } else {
-            // Model yoksa: renk kümeleri
-            let merkezler = Kumeleme.kOrtalama(renkler.compactMap { $0 }, k: 6).merkezler
-            let esle: [Int: (String, String?)] = [0: ("cim_rulo", nil), 1: ("porselen", String(localized: "Antrasit")), 2: ("malc", nil),
-                                                  3: ("deck_mese", nil), 4: ("beton", nil), 7: ("porselen", String(localized: "Açık gri"))]
-            for (n, r) in renkler.enumerated() {
-                guard let r else { continue }
-                let uzak: [Double] = merkezler.map { m in let d = r - m; return (d * d).sum() }
+        } }
+        if harita == nil, !renkKume.isEmpty {
+            let merkezler = Kumeleme.kOrtalama(renkKume, k: 5).merkezler
+            let esle: [Int: String] = [0: "cim_rulo|", 2: "malc|", 3: "deck_mese|", 4: "beton|"]
+            for (n, r) in renkKume.enumerated() {
+                let uzak: [Double] = merkezler.map { m in let dd = r - m; return (dd * dd).sum() }
                 guard let e = uzak.indices.min(by: { uzak[$0] < uzak[$1] }) else { continue }
-                let (m, rr) = esle[MetrajEkrani.tahminSirasi(merkezler[e])] ?? ("porselen", nil)
-                let ij = ag.hucreIndeksleri[n]
-                kumeler["\(m)|\(rr ?? "")", default: []].insert([ij.0, ij.1])
+                let t = MetrajEkrani.tahminSirasi(merkezler[e])
+                etiket[renkHucre[n]] = dizin(esle[t] ?? "porselen|" + porselenRengi(merkezler[e]))
             }
         }
-        var l: [([[Double]], String, String?)] = []
-        for (anahtar, h) in kumeler {
-            let parca = anahtar.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-            for c in Bolge.hucrelerdenCokgen(h, h: ag.hucreBoyu) where Bolge.alan(c) > 0.4 {
-                l.append((c.map { [$0.x, $0.y] }, parca[0], parca.count > 1 && !parca[1].isEmpty ? parca[1] : nil))
+        etiket = Bolge.cogunlukSuzgeci(etiket, w: w, h: hh, gecis: 3)
+        var sayim: [Int: Int] = [:]
+        for e in etiket where e >= 0 { sayim[e, default: 0] += 1 }
+        guard let ana = sayim.max(by: { $0.value < $1.value })?.key else { return [] }
+        func ayir(_ a: String) -> (String, String?) {
+            let p = a.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            return (p[0], p.count > 1 && !p[1].isEmpty ? p[1] : nil)
+        }
+        let (am, ar) = ayir(anahtarlar[ana])
+        var l: [([Bolge.N2], String, String?)] = [(sinir, am, ar)]
+        for (e, n) in sayim.sorted(by: { $0.value > $1.value }) where e != ana && Double(n) * h * h >= 0.75 {
+            var hucre = Set<[Int]>()
+            for idx in etiket.indices where etiket[idx] == e { hucre.insert([idx % w, idx / w]) }
+            let (m, r) = ayir(anahtarlar[e])
+            for c in Bolge.hucrelerdenCokgen(hucre, h: h) where Bolge.alan(c) >= 0.75 {
+                let p = Bolge.sadelestir(c.map { (x0 + $0.x, y0 + $0.y) }, tolerans: 0.18)
+                l.append((p, m, r))
             }
         }
-        let alanli: [(([[Double]], String, String?), Double)] = l.map { o in
-            let c: [Bolge.N2] = o.0.map { p in (p[0], p[1]) }
-            return (o, Bolge.alan(c))
-        }
-        return alanli.sorted { $0.1 > $1.1 }.map { $0.0 }
+        return l
     }
 
     /// Döşeme rengini konseptteki ortalama renge göre seç.
@@ -525,7 +563,7 @@ extension BolgeEditoru {
         let p = (c.x + c.y + c.z) / 3
         if c.x > c.z * 1.12 && p > 0.4 { return String(localized: "Bej") }
         if p > 0.62 { return String(localized: "Açık gri") }
-        if p < 0.33 { return String(localized: "Antrasit") }
+        if p < 0.2 { return String(localized: "Antrasit") }
         return String(localized: "Orta gri")
     }
 }
