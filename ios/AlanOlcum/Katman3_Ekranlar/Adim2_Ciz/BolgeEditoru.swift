@@ -926,8 +926,8 @@ struct BolgeEditoru: View {
             Section("Donatı (ağaç, bitki, aydınlatma, masa)") {
                 if (kayit?.gptMalzemeleri ?? []).isEmpty {
                     Button { donatiYerlestir() } label: { Label("Donatıları otomatik yerleştir", systemImage: "tree") }
+                        .disabled(bolgeler.isEmpty)
                 }
-                    .disabled(bolgeler.isEmpty)
                 if (kayit?.objeler ?? []).contains(where: { $0.id.hasPrefix(OtomatikDonati.onEk) }) {
                     Button(role: .destructive) { donatiKaldir() } label: { Label("Otomatik donatıları kaldır", systemImage: "minus.circle") }
                 }
