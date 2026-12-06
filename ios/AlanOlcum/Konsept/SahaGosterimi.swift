@@ -38,6 +38,8 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     private let objeler = Entity()
     private var haritaVar = false
     private var yuklendi = false
+    private var relokalizeGoruldu = false
+    private var yukseklikDuzeltildi = false
     private let klasor: URL
 
     init(klasor: URL) {
@@ -70,6 +72,50 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
+    // Yükseklik denetimi: ayağının altındaki gerçek zemin düzlemi bulununca, konsept zemini o yükseklikte mi?
+    // Değilse (harita eşleşmesinde dikey kayma) tüm katman bir kez o kadar kaydırılır.
+    func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) { zeminDenetle(anchors) }
+    func session(_ session: ARSession, didAdd anchors: [ARAnchor]) { zeminDenetle(anchors) }
+
+    private func zeminDenetle(_ anchors: [ARAnchor]) {
+        guard hazir, !yukseklikDuzeltildi, let kamera = session_kameraY() else { return }
+        for case let d as ARPlaneAnchor in anchors where d.alignment == .horizontal {
+            let alan = d.planeExtent.width * d.planeExtent.height
+            let merkez = d.transform * SIMD4<Float>(d.center.x, d.center.y, d.center.z, 1)
+            guard alan > 0.6, merkez.y < kamera - 0.9 else { continue }  // masa vb. değil, ayak altındaki zemin
+            if let fark = yukseklikFarki(SIMD3<Float>(merkez.x, merkez.y, merkez.z)), abs(fark) > 0.08 {
+                kok.position.y += fark
+                yukseklikDuzeltildi = true
+                durum = String(localized: "Saha tanındı. Zemin yüksekliği düzeltildi:") + String(format: " %+.0f cm", fark * 100)
+            } else {
+                yukseklikDuzeltildi = true // tutarlı; dokunma
+            }
+            return
+        }
+    }
+
+    private func session_kameraY() -> Float? { arView.session.currentFrame.map { $0.camera.transform.columns.3.y } }
+
+    /// Gerçek zemin noktası (dünya) ile konsept zemininin aynı yerdeki yüksekliği arasındaki fark.
+    private func yukseklikFarki(_ dunya: SIMD3<Float>) -> Float? {
+        guard let z = zeminKotu else { return nil }
+        let yerel = kok.convert(position: dunya, from: nil)
+        let beklenen = Float(z.deger(Double(yerel.x), Double(yerel.z)))
+        return yerel.y - beklenen
+    }
+
+    /// Elle: ekranın ortasındaki gerçek zemine konsept katmanını oturt.
+    func zemineOturt() {
+        let orta = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
+        guard let i = arView.raycast(from: orta, allowing: .existingPlaneGeometry, alignment: .horizontal).first
+                ?? arView.raycast(from: orta, allowing: .estimatedPlane, alignment: .horizontal).first,
+              let fark = yukseklikFarki(SIMD3<Float>(i.worldTransform.columns.3.x, i.worldTransform.columns.3.y, i.worldTransform.columns.3.z))
+        else { durum = String(localized: "Ekranın ortasını alanın zeminine çevir, sonra tekrar dene."); return }
+        kok.position.y += fark
+        yukseklikDuzeltildi = true
+        durum = String(localized: "Zemine oturtuldu:") + String(format: " %+.0f cm", fark * 100)
+    }
+
     // Çeşmeye el ile dokunma: yalnız sahada çeşme varsa, saniyede ~6 kare.
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
         guard !cesmeler.isEmpty, konseptGorunur else { return }
@@ -85,8 +131,20 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         guard haritaVar else { return }
         switch camera.trackingState {
         case .normal:
-            if !yuklendi { yukle() }
+            guard !yuklendi else { return }
+            if relokalizeGoruldu {
+                yukle()
+            } else {
+                // Harita eşleşmeden "normal"e geçtiyse koordinatlar telefonun başlangıç yerine göre olur:
+                // içerik yanlış yere (ör. 1 m yukarı/aşağı) düşer. Kısa bekle; eşleşme gelmezse yine de aç ve uyar.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+                    guard let self, !self.yuklendi, case .normal? = self.arView.session.currentFrame?.camera.trackingState else { return }
+                    self.yukle()
+                    self.durum += "\n" + String(localized: "Saha haritayla tam eşleşmedi; yer kayık olabilir. \"Zemine oturt\" ile düzelt.")
+                }
+            }
         case .limited(.relocalizing):
+            relokalizeGoruldu = true
             durum = String(localized: "Sahayı tanıyor: ölçüm yaptığın yerde dur, telefonu yavaşça etrafa gezdir.")
         default:
             break
@@ -188,10 +246,10 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     /// Taşınan objeyi zemine oturtur ve kaydeder (plan, metraj ve sonraki gösterimler yeni yeri kullanır).
     private func konumuKaydet(_ kap: Entity) {
         guard var k = kayit, var l = k.objeler, let i = l.firstIndex(where: { $0.id == kap.name }) else { return }
-        var p = kap.position(relativeTo: nil)
+        var p = kap.position(relativeTo: kok)   // kayıt koordinatı (zemin düzeltmesinden bağımsız)
         if let z = zeminKotu { p.y = Float(z.deger(Double(p.x), Double(p.z))) }
-        kap.setPosition(p, relativeTo: nil)
-        let q = kap.orientation(relativeTo: nil)
+        kap.setPosition(p, relativeTo: kok)
+        let q = kap.orientation(relativeTo: kok)
         let aci = Double(2 * atan2(q.imag.y, q.real)) * 180 / .pi
         if l[i].konseptKonumu == nil { l[i].konseptKonumu = [l[i].x, l[i].y, l[i].z] } // boyalı yer sabit kalır
         l[i].x = Double(p.x); l[i].y = Double(p.y); l[i].z = Double(p.z); l[i].aci = aci
@@ -208,7 +266,8 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
             durum = String(localized: "Ekranın ortasını zemine çevir, sonra tekrar ekle.")
             return
         }
-        let c = isabet.worldTransform.columns.3
+        let w = isabet.worldTransform.columns.3
+        let c = kok.convert(position: SIMD3<Float>(w.x, w.y, w.z), from: nil)
         let y = zeminKotu.map { $0.deger(Double(c.x), Double(c.z)) } ?? Double(c.y)
         let o = OlcumKaydi.KayitliObje(id: UUID().uuidString, tur: tur, x: Double(c.x), y: y, z: Double(c.z), boy: boy, konseptKonumu: [])
         guard let e = Kutuphane.varlik(o) else { durum = String(localized: "Model yüklenemedi:") + " " + tur; return }
@@ -358,6 +417,10 @@ struct SahaGosterimi: View {
                         }
                         .font(.footnote)
                         DisclosureGroup("Sorun giderme") {
+                            Button { m.zemineOturt() } label: {
+                                Label("Zemine oturt (ekran ortasındaki zemine)", systemImage: "arrow.down.to.line")
+                            }
+                            .font(.footnote)
                             Toggle("Konsept baş aşağı görünüyorsa çevir", isOn: $m.vCevir).font(.footnote)
                         }
                         .font(.footnote)
