@@ -42,9 +42,13 @@ public enum Cizim {
     /// Kırık çizginin uzunluğu (m).
     public static func uzunluk(_ c: [Bolge.N2]) -> Double {
         guard c.count > 1 else { return 0 }
-        return (1..<c.count).reduce(0) { t, i in
-            t + ((c[i].x - c[i - 1].x) * (c[i].x - c[i - 1].x) + (c[i].y - c[i - 1].y) * (c[i].y - c[i - 1].y)).squareRoot()
+        var t = 0.0
+        for i in 1..<c.count {
+            let dx: Double = c[i].x - c[i - 1].x
+            let dy: Double = c[i].y - c[i - 1].y
+            t += (dx * dx + dy * dy).squareRoot()
         }
+        return t
     }
 
     /// Fotoğrafın üstünde işaretlenen yer → plan bölgesi.
