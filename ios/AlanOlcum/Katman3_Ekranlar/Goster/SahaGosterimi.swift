@@ -186,7 +186,9 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
         kayit = k
         zeminKotu = BolgeKatmani.zemin(k)
         bolgeVar = !(k.bolgeler ?? []).isEmpty
-        yansitma = !bolgeVar
+        // Konsepti fotoğraf açısından zemine yansıtmak güvenilir değil (kırık "halı" görüntüsü): varsayılan kapalı.
+        // Sahada gösterilen, 2 · Çiz'de çizilen bölgelerdir.
+        yansitma = false
         bolgeleriKur()
         let parca = zeminiKur() + (k.bolgeler?.count ?? 0)
         var yuklenemeyen: [String] = []
@@ -633,6 +635,10 @@ struct SahaGosterimi: View {
                             Text("Konsept").tag(true)
                         }
                         .pickerStyle(.segmented)
+                        if !m.bolgeVar {
+                            Text("Zemin tasarımı yok. Önce proje ekranında 2 · Çiz'de zemini ve bölgeleri çiz; burada gerçek ölçüsünde döşenir.")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                        }
                         HStack {
                             Image(systemName: "circle.lefthalf.filled")
                             Slider(value: $m.opaklik, in: 0.2...1)
@@ -640,7 +646,7 @@ struct SahaGosterimi: View {
                         DisclosureGroup("Görünüm: gece, büyüme") {
                             Toggle("Gece görünümü (lambalar yanar)", isOn: $m.gece).font(.footnote)
                             if !m.konseptliFotolar.isEmpty {
-                                Toggle("ChatGPT görselini zemine yansıt", isOn: $m.yansitma).font(.footnote)
+                                Toggle("Eski yöntem: konsepti zemine yansıt (deneysel)", isOn: $m.yansitma).font(.footnote)
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(m.yil == 0 ? "Bitkiler: dikim günü" : "Bitkiler: \(Int(m.yil)) yıl sonra (tahmini)").font(.footnote)

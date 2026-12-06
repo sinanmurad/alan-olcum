@@ -77,10 +77,14 @@ struct KonseptEkrani: View {
                 } footer: {
                     Text("Obje yerleştir açıkken konsept görselde ağacın, pergolanın… dibine (zemine değdiği yere) dokun. Yeri ölçülen araziden hesaplanır.")
                 }
-                Section("3 · Metraj") {
-                    NavigationLink { MetrajEkrani(klasor: klasor, fotoAdi: fotoAdi) } label: {
-                        Label("Malzemeler ve metraj", systemImage: "list.bullet.rectangle")
+                Section {
+                    NavigationLink { BolgeEditoru(klasor: klasor) } label: {
+                        Label("2 · Çiz'e git", systemImage: "pencil.tip")
                     }
+                } header: {
+                    Text("3 · Metraj")
+                } footer: {
+                    Text("Metraj ve teklif artık bölgelerden çıkar. Bu konsepti Çiz'de ⋯ → \"Görseli plana oturt\" ile köşelerinden eşle, sonra \"Görselden bölgeleri çıkar\" de.")
                 }
             }
         }
