@@ -43,6 +43,8 @@ struct BolgeEditoru: View {
     @State private var ucBoyut = false
     @State private var donatiAday: String?          // GPT listesinden yerleştirilecek kalem
     @State private var seciliObje: String?          // taşınacak / silinecek donatı
+    @State private var elleSecim: (tur: String, boy: Double)?   // kütüphaneden elle seçilen model
+    @State private var objeSeciciAcik = false
     @AppStorage("sonMalzeme") private var sonMalzeme = "porselen"
 
     private var eksen: Bolge.Eksen? { kayit.map { Bolge.Eksen(sinir: $0.sinir) } }
@@ -64,6 +66,9 @@ struct BolgeEditoru: View {
         case .daire: return String(localized: "Dairenin merkezine dokun.")
         case .donati:
             if seciliObje != nil { return String(localized: "Donatı seçili: yeni yerine dokun ya da alttan sil.") }
+            if donatiAday == "el", let e = elleSecim {
+                return (Kutuphane.oge(e.tur)?.ad ?? e.tur) + ": " + String(localized: "planda yerine dokun.")
+            }
             if let a = donatiAday, let k = kayit, let x = GptDonati.adaylar(k).first(where: { $0.id == a }) {
                 return x.ad + ": " + String(localized: "görselde yerine dokun.")
             }
@@ -248,6 +253,9 @@ struct BolgeEditoru: View {
             MalzemeSecici { m in malzemeSecildi(m); malzemeAcik = false }
         }
         .sheet(isPresented: $seritAcik) { seritSayfasi }
+        .sheet(isPresented: $objeSeciciAcik) {
+            ObjeSecici(hepsiBaslangic: true) { tur, boy in elleSecim = (tur, boy); donatiAday = "el"; seciliObje = nil }
+        }
         .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k, klasor: klasor) } }
         .sheet(isPresented: $ayrintiAcik) {
             NavigationStack {
@@ -726,8 +734,12 @@ struct BolgeEditoru: View {
         } else if let k = kayit {
             let l = GptDonati.adaylar(k)
             if l.isEmpty {
-                Text("GPT listesinde 3B karşılığı olan kalem yok. GPT görseli → \"Listeyi içe aktar\" ile GPT'nin malzeme listesini al.")
-                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(10)
+                VStack(spacing: 6) {
+                    Text("GPT listesinde 3B karşılığı olan kalem yok. Kütüphaneden seçip yerine dokunabilirsin.")
+                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    kutuphaneCipi
+                }
+                .padding(10)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -747,12 +759,27 @@ struct BolgeEditoru: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        kutuphaneCipi
                     }
                     .padding(.horizontal, 14)
                 }
                 .padding(.vertical, 8)
             }
         }
+    }
+
+    /// GPT listesinde olmayan ya da yanlış eşlenen kalem için: kütüphaneden model ve boy seç, sonra yerine dokun.
+    private var kutuphaneCipi: some View {
+        Button { objeSeciciAcik = true } label: {
+            VStack(spacing: 2) {
+                Label("Kütüphaneden", systemImage: "plus.square.on.square").font(.footnote.weight(.semibold))
+                Text(donatiAday == "el" ? (elleSecim.map { Kutuphane.oge($0.tur)?.ad ?? $0.tur } ?? "") : String(localized: "koltuk, sehpa…"))
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 140)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(donatiAday == "el" ? Color.green.opacity(0.35) : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
     }
 
     /// Donatı modunda dokunuş: işaretin üstü → seç; seçiliyken boş yer → taşı; kalem seçiliyken → yeni model koy.
@@ -768,6 +795,8 @@ struct BolgeEditoru: View {
         if let id = seciliObje, let i = l.firstIndex(where: { $0.id == id }) {
             l[i] = GptDonati.tasi(k, l[i], plan: p)
             seciliObje = nil
+        } else if donatiAday == "el", let e = elleSecim {
+            l.append(GptDonati.elle(k, tur: e.tur, boy: e.boy, plan: p))
         } else if let aid = donatiAday, let a = GptDonati.adaylar(k).first(where: { $0.id == aid }) {
             l.append(GptDonati.obje(k, a, plan: p))
             if GptDonati.yerlesen(l, a) >= a.adet {
@@ -895,7 +924,9 @@ struct BolgeEditoru: View {
                 Button { secili = nil; cizim = []; mod = .serbest } label: { Label("Köşe köşe çiz", systemImage: "scribble") }
             }
             Section("Donatı (ağaç, bitki, aydınlatma, masa)") {
-                Button { donatiYerlestir() } label: { Label("Donatıları otomatik yerleştir", systemImage: "tree") }
+                if (kayit?.gptMalzemeleri ?? []).isEmpty {
+                    Button { donatiYerlestir() } label: { Label("Donatıları otomatik yerleştir", systemImage: "tree") }
+                }
                     .disabled(bolgeler.isEmpty)
                 if (kayit?.objeler ?? []).contains(where: { $0.id.hasPrefix(OtomatikDonati.onEk) }) {
                     Button(role: .destructive) { donatiKaldir() } label: { Label("Otomatik donatıları kaldır", systemImage: "minus.circle") }
@@ -1047,7 +1078,8 @@ extension BolgeEditoru {
             guard let (u, v) = uv(c), (0...1).contains(u), (0...1).contains(v) else { continue }
             let renk = ornek.renk(u: u, v: v)
             if let harita {
-                guard let ad = harita.ad(u: u, v: v), let sec = Segmentasyon.malzeme(ad) else { continue }
+                // Zemin olmayan sınıf (masa, saksı, kase…): altındaki zemin bilinmiyor → komşudan doldurulur
+                guard let ad = harita.ad(u: u, v: v), let sec = Segmentasyon.malzeme(ad) else { etiket[j * w + i] = -2; continue }
                 let r = sec.0 == "porselen" ? porselenRengi(renk) : sec.1
                 etiket[j * w + i] = dizin("\(sec.0)|\(r ?? "")")
             } else {
@@ -1064,6 +1096,22 @@ extension BolgeEditoru {
                 etiket[renkHucre[n]] = dizin(esle[t] ?? "porselen|" + porselenRengi(merkezler[e]))
             }
         }
+        // Bilinmeyen hücreler en yakın etiketli komşunun zeminini alır (mobilya/saksı altı çevresindeki döşemedir)
+        var dalga = etiket.indices.filter { etiket[$0] >= 0 }
+        while !dalga.isEmpty {
+            var yeni: [Int] = []
+            for idx in dalga {
+                let x = idx % w, y = idx / w
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let nx = x + dx, ny = y + dy
+                    guard nx >= 0, ny >= 0, nx < w, ny < hh else { continue }
+                    let n = ny * w + nx
+                    if etiket[n] == -2 { etiket[n] = etiket[idx]; yeni.append(n) }
+                }
+            }
+            dalga = yeni
+        }
+        for i in etiket.indices where etiket[i] == -2 { etiket[i] = -1 }
         etiket = Bolge.cogunlukSuzgeci(etiket, w: w, h: hh, gecis: 3)
         var sayim: [Int: Int] = [:]
         for e in etiket where e >= 0 { sayim[e, default: 0] += 1 }

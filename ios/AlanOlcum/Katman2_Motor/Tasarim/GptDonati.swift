@@ -54,6 +54,13 @@ enum GptDonati {
                                       aci: Double.random(in: 0..<360), konseptKonumu: [])
     }
 
+    /// Kütüphaneden elle seçilen model (GPT listesinde karşılığı olmayan koltuk, sehpa…): teklife kütüphane adıyla girer.
+    static func elle(_ k: OlcumKaydi, tur: String, boy: Double, plan p: Bolge.N2) -> OlcumKaydi.KayitliObje {
+        let w = dunya(k, p)
+        return OlcumKaydi.KayitliObje(id: "el_" + UUID().uuidString, tur: tur, x: w.x, y: w.y, z: w.z, boy: boy,
+                                      aci: Double.random(in: 0..<360), konseptKonumu: [])
+    }
+
     static func tasi(_ k: OlcumKaydi, _ o: OlcumKaydi.KayitliObje, plan p: Bolge.N2) -> OlcumKaydi.KayitliObje {
         let w = dunya(k, p)
         var y = o

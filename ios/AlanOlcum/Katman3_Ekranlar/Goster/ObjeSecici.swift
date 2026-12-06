@@ -5,6 +5,7 @@ import SwiftUI
 struct ObjeSecici: View {
     var proje: ProjeTuru = .bahce
     var baslangicBoy: Double? = nil
+    var hepsiBaslangic = false
     let sec: (String, Double) -> Void
     @Environment(\.dismiss) private var kapat
     @State private var hepsi = false
@@ -40,6 +41,7 @@ struct ObjeSecici: View {
                     }
                 }
             }
+            .onAppear { if hepsiBaslangic { hepsi = true } }
             .navigationTitle("Obje seç")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

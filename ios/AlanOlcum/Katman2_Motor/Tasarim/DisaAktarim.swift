@@ -121,12 +121,14 @@ enum DisaAktarim {
         }
         try obj.write(to: hedef.appendingPathComponent("\(ad).obj"), atomically: true, encoding: .utf8)
         try mtl.write(to: hedef.appendingPathComponent("\(ad).mtl"), atomically: true, encoding: .utf8)
-        // Ağaç, bitki, mobilya modelleriyle tam sahne: USDZ (Blender, Reality Composer, iPhone'da Hızlı Bakış/AR açar)
-        var tamSahne = false
-        if let klasor, let (sahne, _) = sahneVeKayma(k, klasor: klasor) {
-            sahne.rootNode.childNode(withName: "cevre", recursively: false)?.removeFromParentNode()
-            tamSahne = sahne.write(to: hedef.appendingPathComponent("\(ad) sahne.usdz"), options: nil, delegate: nil, progressHandler: nil)
+        // Ağaç, bitki, mobilya modelleriyle tam sahne: USDZ (Blender, Reality Composer, iPhone'da Hızlı Bakış/AR açar).
+        // Hata OBJ paketini bozmaz.
+        let objeler: [USDZDisa.Obje] = (k.objeler ?? []).compactMap { o in
+            Bundle.main.url(forResource: Kutuphane.eskiAdlar[o.tur] ?? o.tur, withExtension: "usdz").map {
+                USDZDisa.Obje(dosya: $0, konum: SIMD3<Float>(Float(o.x), Float(o.y), Float(o.z)), aciDerece: Float(o.aci), boy: Float(o.boy))
+            }
         }
+        let tamSahne = (try? USDZDisa.yaz(zeminler: zeminler, objeler: objeler, hedef: hedef.appendingPathComponent("\(ad) sahne.usdz"))) != nil
         var oku = "SketchUp: Dosya > İçe aktar > OBJ. Seçenekler: birim Metre, 'Y ve Z eksenlerini değiştir' işaretli.\n" +
             "Blender / 3ds Max: doğrudan içe aktar. Dokular (PNG) aynı klasörde durmalı.\n"
         if tamSahne {

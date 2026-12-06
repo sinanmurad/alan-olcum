@@ -68,12 +68,14 @@ enum Segmentasyon {
         case "sand": return ("kum", nil)
         case "floor (wood)": return ("deck_mese", nil)
         // Bitkili yatak: üstten bakışta toprağı bitki örter (ağaç, çalı, yaprak) → bitki yatağı
-        case "flower", "potted plant", "plant", "plant-other", "bush", "tree", "leaves", "moss", "straw": return ("malc", nil)
+        case "flower", "plant", "plant-other", "bush", "tree", "leaves", "moss", "straw": return ("malc", nil)
         case "stone", "rock": return ("beyaz_cakil", nil)
         case "pavement", "road", "platform", "rug", "floor (other)", "floor (stone)", "floor (tile)", "floor (marble)": return ("porselen", nil)
         default:
             // Etiket adları modele göre "-merged" / "-other" ekli gelebilir: köke bak
             let a = ad.lowercased()
+            if a.contains("wall") || a.contains("building") || a.contains("house") { return nil }
+            if a.contains("potted") { return nil }   // saksı bir obje: altı komşu zeminden doldurulur
             if ["tree", "bush", "plant", "flower", "leaves", "moss"].contains(where: { a.contains($0) }) { return ("malc", nil) }
             if a.contains("grass") { return ("cim_rulo", nil) }
             if a.contains("dirt") { return ("toprak", nil) }
