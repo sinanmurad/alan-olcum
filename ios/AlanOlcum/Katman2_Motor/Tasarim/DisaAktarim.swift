@@ -51,6 +51,7 @@ enum DisaAktarim {
             f.firstMaterial?.diffuse.contents = UIColor(red: 0.42, green: 0.55, blue: 0.32, alpha: 1)
             f.firstMaterial?.lightingModel = .lambert
         }
+        zeminDisi.name = "cevre"
         zeminDisi.position = SCNVector3(0, -0.02, 0)
         s.rootNode.addChildNode(zeminDisi)
         return (s, kayma)
@@ -73,7 +74,9 @@ enum DisaAktarim {
             uv.append(SIMD2<Float>(Float((p.x - d.minx) / gx), Float((d.maxy - p.y) / gy)))
             dizin.append(UInt32(dizin.count))
         }
-        return BolgeKatmani.Parca(konum: konum, uv: uv, dizin: dizin, doku: d.gorsel)
+        var parca = BolgeKatmani.Parca(konum: konum, uv: uv, dizin: dizin, doku: d.gorsel)
+        parca.isik = true   // GPT görseli zaten ışıklı çizilmiş: sahnede/AR'da kararmasın, görseldeki gibi parlak dursun
+        return parca
     }
 
     /// Aynı zemin, 3B/USDZ düzeninde (usdzZeminleri ile aynı dönüşüm).

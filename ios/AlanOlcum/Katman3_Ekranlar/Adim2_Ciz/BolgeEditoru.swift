@@ -969,7 +969,7 @@ extension BolgeEditoru {
     /// Malzeme adından katalog kimliği (GPT listesindeki yüzey adı için).
     static func malzemeTahmini(_ ad: String) -> String {
         let a = ad.lowercased()
-        let esle: [(String, String)] = [("traverten", "dogal_tas"), ("doğal taş", "dogal_tas"), ("mermer", "traverten"), ("granit", "granit"),
+        let esle: [(String, String)] = [("traverten", "traverten"), ("mermer", "traverten"), ("doğal taş", "dogal_tas"), ("granit", "granit"),
                                         ("ahşap görünümlü", "ahsap_porselen"), ("deck", "deck_mese"), ("ahşap", "deck_mese"),
                                         ("kilit", "kilit_parke"), ("parke taş", "kilit_parke"), ("arnavut", "desenli_tas"),
                                         ("çim", "cim_rulo"), ("malç", "malc"), ("toprak", "toprak"), ("çakıl", "beyaz_cakil"),

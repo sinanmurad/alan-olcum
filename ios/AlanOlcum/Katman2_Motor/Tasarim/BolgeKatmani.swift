@@ -116,6 +116,7 @@ enum BolgeKatmani {
         if p.isik {
             var m = UnlitMaterial()
             m.color = .init(tint: .white, texture: .init(tex))
+            if opaklik < 0.999 { m.blending = .transparent(opacity: .init(floatLiteral: opaklik)) }
             malzeme = m
         } else {
             var m = PhysicallyBasedMaterial()

@@ -127,7 +127,11 @@ struct TasarimUcBoyut: View {
             let kl = klasor
             let sk = await Task.detached { DisaAktarim.sahneVeKayma(k, klasor: kl) }.value
             guard let (s, ky) = sk else { hata = String(localized: "Gösterilecek bölge ya da obje yok. Önce 2 · Proje'de bölge çiz."); return }
+            // Sonsuz çim zemini (SCNFloor) sınır kutusunu bozar: kamerayı yalnızca alana göre kur
+            let cevre = s.rootNode.childNode(withName: "cevre", recursively: false)
+            cevre?.removeFromParentNode()
             let (a, b) = s.rootNode.boundingBox
+            if let cevre { s.rootNode.addChildNode(cevre) }
             let mn = SIMD3<Float>(Float(a.x), Float(a.y), Float(a.z)), mx = SIMD3<Float>(Float(b.x), Float(b.y), Float(b.z))
             let boy = max(mx.x - mn.x, mx.z - mn.z, 2)
             let kus = SCNNode()
