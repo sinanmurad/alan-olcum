@@ -25,6 +25,14 @@ enum USDZDisa {
 
     /// `vCevir`: dokunun ters görünmesi durumunda (sahadaki "Sorun giderme" ayarıyla aynı).
     static func yaz(zeminler: [Zemin], objeler: [Obje], hedef: URL, vCevir: Bool = false) throws {
+        let sahne = try sahne(zeminler: zeminler, objeler: objeler, vCevir: vCevir)
+        try? FileManager.default.removeItem(at: hedef)
+        guard sahne.write(to: hedef, options: nil, delegate: nil, progressHandler: nil),
+              FileManager.default.fileExists(atPath: hedef.path) else { throw Hata.yazilamadi }
+    }
+
+    /// Aynı tasarımın SceneKit sahnesi (uygulama içi 3B görünüm de bunu kullanır).
+    static func sahne(zeminler: [Zemin], objeler: [Obje], vCevir: Bool = false) throws -> SCNScene {
         let tum = zeminler.flatMap(\.konum) + objeler.map(\.konum)
         guard !tum.isEmpty else { throw Hata.bos }
         // Merkez: yatayda ortalanır, en alçak zemin y = 0 (Quick Look tabanı zemine koyar).
@@ -70,8 +78,6 @@ enum USDZDisa {
             kok.addChildNode(kap)
         }
         guard !kok.childNodes.isEmpty else { throw Hata.bos }
-        try? FileManager.default.removeItem(at: hedef)
-        guard sahne.write(to: hedef, options: nil, delegate: nil, progressHandler: nil),
-              FileManager.default.fileExists(atPath: hedef.path) else { throw Hata.yazilamadi }
+        return sahne
     }
 }

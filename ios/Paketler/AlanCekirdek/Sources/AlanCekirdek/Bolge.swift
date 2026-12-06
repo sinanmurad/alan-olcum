@@ -188,6 +188,38 @@ public enum Bolge {
         return sonuc
     }
 
+    /// Izgarayla bölge üretimi: sınırın içinde ve `icerir` koşulunu sağlayan hücreler → sadeleştirilmiş çokgen(ler).
+    /// Elle çizim (kement), yol (çizgi + genişlik) ve sınırla kırpma için ortak, içbükey sınırda da doğru.
+    public static func izgaraBolgesi(sinir: [N2], h: Double = 0.1, tolerans: Double = 0.06, icerir: (N2) -> Bool) -> [[N2]] {
+        guard sinir.count >= 3, h > 0 else { return [] }
+        let x0 = sinir.map(\.x).min()!, y0 = sinir.map(\.y).min()!
+        let w = Int(((sinir.map(\.x).max()! - x0) / h).rounded(.up)), hh = Int(((sinir.map(\.y).max()! - y0) / h).rounded(.up))
+        guard w > 0, hh > 0, w * hh <= 2_000_000 else { return [] }
+        var hucre = Set<[Int]>()
+        for j in 0..<hh { for i in 0..<w {
+            let c = (x0 + (Double(i) + 0.5) * h, y0 + (Double(j) + 0.5) * h)
+            if icinde(c, sinir), icerir(c) { hucre.insert([i, j]) }
+        } }
+        return hucrelerdenCokgen(hucre, h: h)
+            .map { sadelestir($0.map { (x0 + $0.x, y0 + $0.y) }, tolerans: tolerans) }
+            .filter { alan($0) >= h * h * 4 }
+    }
+
+    /// Noktanın çoklu çizgiye en kısa uzaklığı.
+    public static func cizgiyeUzaklik(_ q: N2, _ c: [N2]) -> Double {
+        guard let f = c.first else { return .infinity }
+        if c.count == 1 { return ((q.x - f.x) * (q.x - f.x) + (q.y - f.y) * (q.y - f.y)).squareRoot() }
+        var en = Double.infinity
+        for i in 0..<(c.count - 1) {
+            let a = c[i], b = c[i + 1]
+            let dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy
+            let t = l2 > 0 ? max(0, min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0
+            let px = a.x + dx * t - q.x, py = a.y + dy * t - q.y
+            en = min(en, (px * px + py * py).squareRoot())
+        }
+        return en
+    }
+
     /// Kapalı çokgeni sadeleştirir (Douglas–Peucker): `tolerans` metreden az sapan köşeler atılır.
     public static func sadelestir(_ c: [N2], tolerans t: Double) -> [N2] {
         guard c.count > 4 else { return c }

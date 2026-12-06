@@ -85,4 +85,20 @@ final class BolgeTests: XCTestCase {
         let s = Bolge.cogunlukSuzgeci(e, w: 5, h: 5)
         XCTAssertEqual(s[12], 1)
     }
+
+    func testKementSinirlaKirpilir() {
+        // Kement sınırın dışına taşar: sonuç sınırın içinde kalan kısım
+        let kement = Bolge.daire((0, 1.5), r: 1.5, n: 60)
+        let b = Bolge.izgaraBolgesi(sinir: kare) { Bolge.icinde($0, kement) }
+        XCTAssertEqual(b.count, 1)
+        XCTAssertEqual(Bolge.alan(b[0]), Double.pi * 1.5 * 1.5 / 2, accuracy: 0.25)
+        XCTAssertTrue(b[0].allSatisfy { $0.x >= -1e-9 })
+    }
+
+    func testYolGenisligi() {
+        let cizgi: [Bolge.N2] = [(0.5, 1.5), (3.5, 1.5)]
+        let b = Bolge.izgaraBolgesi(sinir: kare) { Bolge.cizgiyeUzaklik($0, cizgi) <= 0.5 }
+        XCTAssertEqual(b.count, 1)
+        XCTAssertEqual(Bolge.alan(b[0]), 3 * 1.0 + Double.pi * 0.25, accuracy: 0.3)
+    }
 }
