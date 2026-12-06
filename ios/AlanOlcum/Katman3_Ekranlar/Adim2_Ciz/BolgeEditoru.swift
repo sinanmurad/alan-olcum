@@ -8,7 +8,7 @@ import UIKit
 struct BolgeEditoru: View {
     let klasor: URL
 
-    enum Mod: Equatable { case bos, serbest, dikdortgen, daire, kement, yol }
+    enum Mod: Equatable { case bos, serbest, dikdortgen, daire, kement, yol, donati }
 
     @State private var kayit: OlcumKaydi?
     @State private var yeniler: [String] = []        // son çizimden çıkan parçalar: malzeme hepsine uygulanır
@@ -41,6 +41,8 @@ struct BolgeEditoru: View {
     @State private var yolGenislik = 1.0
     @State private var bosDoldur = false
     @State private var ucBoyut = false
+    @State private var donatiAday: String?          // GPT listesinden yerleştirilecek kalem
+    @State private var seciliObje: String?          // taşınacak / silinecek donatı
     @AppStorage("sonMalzeme") private var sonMalzeme = "porselen"
 
     private var eksen: Bolge.Eksen? { kayit.map { Bolge.Eksen(sinir: $0.sinir) } }
@@ -60,6 +62,12 @@ struct BolgeEditoru: View {
         case .serbest: return String(localized: "Köşelere sırayla dokun; ilk noktaya dokununca kapanır.")
         case .dikdortgen: return cizim.isEmpty ? String(localized: "Dikdörtgenin bir köşesine dokun.") : String(localized: "Karşı köşeye dokun.")
         case .daire: return String(localized: "Dairenin merkezine dokun.")
+        case .donati:
+            if seciliObje != nil { return String(localized: "Donatı seçili: yeni yerine dokun ya da alttan sil.") }
+            if let a = donatiAday, let k = kayit, let x = GptDonati.adaylar(k).first(where: { $0.id == a }) {
+                return x.ad + ": " + String(localized: "görselde yerine dokun.")
+            }
+            return String(localized: "Alttan bir kalem seç, sonra GPT görselinde o kalemin yerine dokun. Model 3B'de ve sahada gerçek boyunda durur.")
         case .bos:
             if bolgeler.isEmpty, planAlti != nil { return String(localized: "GPT görseli oturdu. Alttaki düğmeyle bölgeleri çıkar (metraj buradan gelir).") }
             if bolgeler.isEmpty { return String(localized: "1 · \"Zemin\"e bas, ana zemini seç (ör. karo).  2 · Sonra yol ve alan çiz.") }
@@ -76,6 +84,7 @@ struct BolgeEditoru: View {
             } label: { aracEtiket("Zemin", "square.fill", secili: false) }
             arac("Alan çiz", "pencil.tip", .kement)
             arac("Yol çiz", "road.lanes", .yol)
+            arac("Donatı", "cube", .donati)
             Button { secili = nil; mod = .bos; gptAcik = true } label: { aracEtiket("GPT görseli", "sparkles", secili: false) }
         }
         .padding(.horizontal, 10)
@@ -84,8 +93,11 @@ struct BolgeEditoru: View {
 
     private func arac(_ ad: String, _ simge: String, _ m: Mod) -> some View {
         Button {
-            secili = nil; cizim = []; iz = []; koseDuzenle = false
+            secili = nil; cizim = []; iz = []; koseDuzenle = false; seciliObje = nil
             mod = mod == m ? .bos : m
+            if mod == .donati, donatiAday == nil, let k = kayit {
+                donatiAday = GptDonati.adaylar(k).first { GptDonati.yerlesen(k.objeler ?? [], $0) < $0.adet }?.id
+            }
         } label: { aracEtiket(ad, simge, secili: mod == m) }
     }
 
@@ -121,6 +133,8 @@ struct BolgeEditoru: View {
         if koseDuzenle {
             Button("Tamam") { koseDuzenle = false }
                 .buttonStyle(.borderedProminent).frame(maxWidth: .infinity).padding(8)
+        } else if mod == .donati {
+            donatiSatiri
         } else if let id = secili, let b = bolgeler.first(where: { $0.id == id }) {
             let m = Malzemeler.malzeme(b.malzeme)
             let i = bolgeler.firstIndex { $0.id == id } ?? 0
@@ -537,6 +551,9 @@ struct BolgeEditoru: View {
                 let r: CGFloat = grup == String(localized: "Ağaç") ? 11 : (grup == String(localized: "Aydınlatma") ? 5 : 7)
                 ctx.fill(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(renk))
                 ctx.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(.white), lineWidth: 1.5)
+                if o.id == seciliObje {
+                    ctx.stroke(Path(ellipseIn: CGRect(x: q.x - r - 6, y: q.y - r - 6, width: 2 * r + 12, height: 2 * r + 12)), with: .color(.orange), lineWidth: 3)
+                }
             }
         }
         // Bölge etiketleri: ad + m² (üst üste binmesin: çakışırsa aşağı kayar)
@@ -676,9 +693,89 @@ struct BolgeEditoru: View {
         case .daire:
             mod = .bos
             ekle(Bolge.daire(q, r: daireYaricap))
+        case .donati:
+            donatiDokun(d.plan(g.location), g.location, d)
         case .kement, .yol:
             break
         }
+    }
+
+    // MARK: - GPT donatıları (3B model yerleştirme)
+
+    @ViewBuilder private var donatiSatiri: some View {
+        if let k = kayit, let id = seciliObje, let o = (k.objeler ?? []).first(where: { $0.id == id }) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Kutuphane.oge(o.tur)?.ad ?? o.tur).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(String(format: String(localized: "Boy %.2f m"), o.boy)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(role: .destructive) { objeSil(id) } label: { Image(systemName: "trash").font(.title3) }
+                Button { seciliObje = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+        } else if let k = kayit {
+            let l = GptDonati.adaylar(k)
+            if l.isEmpty {
+                Text("GPT listesinde 3B karşılığı olan kalem yok. GPT görseli → \"Listeyi içe aktar\" ile GPT'nin malzeme listesini al.")
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(10)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(l) { a in
+                            let n = GptDonati.yerlesen(k.objeler ?? [], a)
+                            Button { donatiAday = a.id; seciliObje = nil } label: {
+                                VStack(spacing: 2) {
+                                    Text(a.ad).font(.footnote.weight(.semibold)).lineLimit(1).frame(maxWidth: 160)
+                                    Text("\(n)/\(a.adet)").font(.caption2.weight(.bold)).monospacedDigit()
+                                        .foregroundStyle(n >= a.adet ? Color.green : Color.secondary)
+                                }
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(donatiAday == a.id ? Color.green.opacity(0.35) : Color(.tertiarySystemFill),
+                                            in: RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .padding(.vertical, 8)
+            }
+        }
+    }
+
+    /// Donatı modunda dokunuş: işaretin üstü → seç; seçiliyken boş yer → taşı; kalem seçiliyken → yeni model koy.
+    private func donatiDokun(_ p: Bolge.N2, _ ekranda: CGPoint, _ d: Donusum) {
+        guard var k = kayit, let e = eksen else { return }
+        var l = k.objeler ?? []
+        let uzak = { (o: OlcumKaydi.KayitliObje) in self.mesafe(d.ekran(e.plana(o.x, o.z)), ekranda) }
+        if let en = l.min(by: { uzak($0) < uzak($1) }), uzak(en) < 22, en.id != seciliObje {
+            seciliObje = en.id
+            return
+        }
+        guard Bolge.icinde(p, sinirPlan) else { bilgi = String(localized: "Dokunduğun yer ölçülen sınırın (yeşil çizgi) dışında."); return }
+        if let id = seciliObje, let i = l.firstIndex(where: { $0.id == id }) {
+            l[i] = GptDonati.tasi(k, l[i], plan: p)
+            seciliObje = nil
+        } else if let aid = donatiAday, let a = GptDonati.adaylar(k).first(where: { $0.id == aid }) {
+            l.append(GptDonati.obje(k, a, plan: p))
+            if GptDonati.yerlesen(l, a) >= a.adet {
+                donatiAday = GptDonati.adaylar(k).first { GptDonati.yerlesen(l, $0) < $0.adet }?.id
+            }
+        } else {
+            return
+        }
+        k.objeler = l
+        kayit = k
+        kaydet()
+    }
+
+    private func objeSil(_ id: String) {
+        guard var k = kayit else { return }
+        k.objeler = (k.objeler ?? []).filter { $0.id != id }
+        kayit = k
+        seciliObje = nil
+        kaydet()
     }
 
     private func bitir() {
@@ -887,7 +984,7 @@ struct BolgeEditoru: View {
                          alan: alanlar[i], cevre: Bolge.cevre(planlar[i]) * o,
                          bordur: Malzemeler.bordur(bolgeler[i].bordur)?.ad, yukseklik: bolgeler[i].yukseklik ?? 0)
         }
-        return Metraj.kalemler(girdi, objeler: (k.objeler ?? []).map { Kutuphane.oge($0.tur)?.ad ?? $0.tur },
+        return Metraj.kalemler(girdi, objeler: (k.objeler ?? []).filter { !$0.id.hasPrefix(GptDonati.onEk) }.map { Kutuphane.oge($0.tur)?.ad ?? $0.tur },
                                yanYuzAdi: String(localized: "Yükseltilmiş yatak / basamak yan yüzü"), adet: String(localized: "adet"))
     }
 
