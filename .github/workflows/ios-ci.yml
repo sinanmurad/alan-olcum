@@ -31,6 +31,11 @@ jobs:
           bash ci/model_indir.sh
           mkdir -p /tmp/mk && cp ci/model_kontrol.swift /tmp/mk/main.swift && swiftc /tmp/mk/main.swift -o /tmp/mk/k
           /tmp/mk/k ios/AlanOlcum/Kaynaklar/Model/DETRResnet50SemanticSegmentationF16.mlpackage
+      - name: Bölütleme teşhisi (kuşbakışı GPT bahçe görseli)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/bo && cp ci/bolutleme_ornek.swift /tmp/bo/main.swift && swiftc /tmp/bo/main.swift -o /tmp/bo/k
+          /tmp/bo/k ios/AlanOlcum/Kaynaklar/Model/DETRResnet50SemanticSegmentationF16.mlpackage ci/ornek_gpt.jpg
       - name: Xcode projesini üret
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Derle (imzasız, gerçek cihaz hedefi)
