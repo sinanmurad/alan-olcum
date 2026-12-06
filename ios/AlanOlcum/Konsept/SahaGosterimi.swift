@@ -83,6 +83,9 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
             let alan = d.planeExtent.width * d.planeExtent.height
             let merkez = d.transform * SIMD4<Float>(d.center.x, d.center.y, d.center.z, 1)
             guard alan > 0.6, merkez.y < kamera - 0.9 else { continue }  // masa vb. değil, ayak altındaki zemin
+            // Yalnız ölçülen alanın içindeki zemin (kapı içi, merdiven gibi başka kotlar karışmasın)
+            let yerel = kok.convert(position: SIMD3<Float>(merkez.x, merkez.y, merkez.z), from: nil)
+            guard let sinir = kayit?.sinir, ZeminAgi.icinde(Double(yerel.x), Double(yerel.z), sinir) else { continue }
             if let fark = yukseklikFarki(SIMD3<Float>(merkez.x, merkez.y, merkez.z)), abs(fark) > 0.08 {
                 kok.position.y += fark
                 yukseklikDuzeltildi = true
