@@ -144,6 +144,18 @@ final class MalzemeListesiTests: XCTestCase {
         XCTAssertEqual(k.map(\.birim), ["m²", "m²", "adet", "m"])
     }
 
+    func testSekmeliGptListesi() {
+        // ChatGPT tablosu kopyalanınca: sütunlar sekme
+        let metin = "MALZEME LİSTESİ\n\nMalzeme adı | miktar | birim\n\nTraverten doğal taş plak 40×60 cm\t2.12\tm²\n" +
+            "Zeytin ağacı (Olea europaea), 100–120 cm\t1\tadet\nDekoratif bitki saksısı\t6\tadet\nMetal kenar profili\t5.81\tmetre\n\nLİSTE SONU"
+        let k = MalzemeListesi.coz(metin)
+        XCTAssertEqual(k.map(\.ad), ["Traverten doğal taş plak 40×60 cm", "Zeytin ağacı (Olea europaea), 100–120 cm", "Dekoratif bitki saksısı", "Metal kenar profili"])
+        XCTAssertEqual(k.map(\.miktar), [2.12, 1, 6, 5.81])
+        XCTAssertEqual(k.map(\.birim), ["m²", "adet", "adet", "m"])
+        // Boşlukla ayrılmış hali de okunur
+        XCTAssertEqual(MalzemeListesi.coz("Lavanta (Lavandula angustifolia) 1 adet").first?.ad, "Lavanta (Lavandula angustifolia)")
+    }
+
     func testIsaretsizTablo() {
         let k = MalzemeListesi.coz("| Malç | 1.250,5 | m² |\n| Zeytin ağacı | 1 | adet |")
         XCTAssertEqual(k.count, 2)

@@ -80,7 +80,7 @@ public enum Kesim {
     }
 
     /// Kulak kırpma ile üçgenleme (içbükey parçalar için); takılırsa yelpazeye düşer.
-    static func ucgenle(_ p: [N2]) -> [N2] {
+    public static func ucgenle(_ p: [N2]) -> [N2] {
         var v = p
         var cikti: [N2] = []
         func capraz(_ a: N2, _ b: N2, _ c: N2) -> Double { (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) }

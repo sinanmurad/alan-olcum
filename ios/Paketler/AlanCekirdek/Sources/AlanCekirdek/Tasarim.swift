@@ -114,7 +114,15 @@ public enum MalzemeListesi {
         }
         var l: [Teklif.Kalem] = []
         for satir in satirlar {
-            let p = satir.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            var p: [String]
+            if satir.contains("|") {
+                p = satir.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            } else {
+                // Tablo kopyalanınca sütunlar sekme ya da boşluk olur: son iki parça miktar ve birim, kalanı ad
+                let t = satir.split(whereSeparator: { $0 == "\t" || $0 == " " }).map(String.init).filter { !$0.isEmpty }
+                guard t.count >= 3, sayi(t[t.count - 2]) != nil else { continue }
+                p = [t.dropLast(2).joined(separator: " "), t[t.count - 2], t[t.count - 1]]
+            }
             guard p.count >= 3 else { continue }
             let ad = p[0].trimmingCharacters(in: CharacterSet(charactersIn: "-*• ").union(.whitespaces))
             guard !ad.isEmpty, ad.lowercased() != "malzeme", ad.lowercased() != "malzeme adı",
@@ -125,6 +133,7 @@ public enum MalzemeListesi {
     }
 
     static func sayi(_ s: String) -> Double? {
+        guard s.contains(where: \.isNumber) else { return nil }
         var t = s.filter { "0123456789.,".contains($0) }
         if t.contains(",") { t = t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".") }
         return Double(t)

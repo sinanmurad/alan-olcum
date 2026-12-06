@@ -61,6 +61,7 @@ struct BolgeEditoru: View {
         case .dikdortgen: return cizim.isEmpty ? String(localized: "Dikdörtgenin bir köşesine dokun.") : String(localized: "Karşı köşeye dokun.")
         case .daire: return String(localized: "Dairenin merkezine dokun.")
         case .bos:
+            if bolgeler.isEmpty, planAlti != nil { return String(localized: "GPT görseli oturdu. Alttaki düğmeyle bölgeleri çıkar (metraj buradan gelir).") }
             if bolgeler.isEmpty { return String(localized: "1 · \"Zemin\"e bas, ana zemini seç (ör. karo).  2 · Sonra yol ve alan çiz.") }
             if koseDuzenle { return String(localized: "Sarı köşeleri sürükle. Bitince \"Tamam\".") }
             if secili != nil { return String(localized: "Seçili bölge: alttan malzemesini değiştir ya da sil.") }
@@ -171,6 +172,13 @@ struct BolgeEditoru: View {
                 Button("İptal", role: .cancel) { cizim = []; mod = .bos }
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
+        } else if bolgeler.isEmpty, planAlti != nil {
+            Button { Task { await gorseldenOner() } } label: {
+                Label("Görselden bölgeleri çıkar", systemImage: "wand.and.stars").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .disabled(oneriyor)
         } else if !bolgeler.isEmpty {
             HStack {
                 let bos = alanlar.count == bolgeler.count + 1 ? alanlar.last! : 0
@@ -226,7 +234,7 @@ struct BolgeEditoru: View {
             MalzemeSecici { m in malzemeSecildi(m); malzemeAcik = false }
         }
         .sheet(isPresented: $seritAcik) { seritSayfasi }
-        .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k) } }
+        .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k, klasor: klasor) } }
         .sheet(isPresented: $ayrintiAcik) {
             NavigationStack {
                 List {
@@ -241,7 +249,9 @@ struct BolgeEditoru: View {
         .sheet(isPresented: $gptAcik, onDismiss: {
             // GPT ekranında görsel oturtulmuş ya da liste alınmış olabilir: kaydı yeniden oku
             kayit = try? Depo.oku(klasor)
-            if cikarBekliyor { cikarBekliyor = false; Task { await gorseldenOner() } }
+            // Görsel plana oturduysa ve henüz bölge yoksa: bölgeler kendiliğinden çıkarılır (adım tamamlanır)
+            let otomatik = kayit?.planGorseli != nil && (kayit?.bolgeler ?? []).isEmpty
+            if cikarBekliyor || otomatik { cikarBekliyor = false; Task { await gorseldenOner() } }
         }) {
             GptGorselEkrani(klasor: klasor) { cikarBekliyor = true }
         }
@@ -351,9 +361,16 @@ struct BolgeEditoru: View {
               let img = PlanGorseliMotoru.dik(ui) else { return }
         oneriyor = true
         defer { oneriyor = false }
-        let sonuc = await Task.detached {
+        var sonuc = await Task.detached {
             BolgeEditoru.oneriler(k: k, gorsel: img) { p in H.uygula(p).map { ($0.x, $0.y) } }
         }.value
+        // GPT listesindeki en büyük yüzey ana zeminin malzemesidir (yapay zekâ "döşeme" der, GPT "traverten" der)
+        let yuzey = (k.gptMalzemeleri ?? []).filter { $0.birim == "m²" }.max { $0.miktar < $1.miktar }
+        if sonuc.isEmpty, sinirPlan.count >= 3 {
+            sonuc = [(sinirPlan, Self.malzemeTahmini(yuzey?.ad ?? ""), nil)]
+        } else if let y = yuzey {
+            sonuc[0] = (sonuc[0].0, Self.malzemeTahmini(y.ad), nil)
+        }
         guard var kk = kayit, let e = eksen, !sonuc.isEmpty else {
             bilgi = String(localized: "Görselde ayırt edilebilir zemin bölgesi bulunamadı. Alan çiz / Yol çiz ile görselin üstünden geç.")
             return
@@ -947,6 +964,17 @@ extension BolgeEditoru {
             }
         }
         return l
+    }
+
+    /// Malzeme adından katalog kimliği (GPT listesindeki yüzey adı için).
+    static func malzemeTahmini(_ ad: String) -> String {
+        let a = ad.lowercased()
+        let esle: [(String, String)] = [("traverten", "dogal_tas"), ("doğal taş", "dogal_tas"), ("mermer", "traverten"), ("granit", "granit"),
+                                        ("ahşap görünümlü", "ahsap_porselen"), ("deck", "deck_mese"), ("ahşap", "deck_mese"),
+                                        ("kilit", "kilit_parke"), ("parke taş", "kilit_parke"), ("arnavut", "desenli_tas"),
+                                        ("çim", "cim_rulo"), ("malç", "malc"), ("toprak", "toprak"), ("çakıl", "beyaz_cakil"),
+                                        ("mıcır", "micir"), ("kum", "kum"), ("beton", "beton"), ("porselen", "porselen"), ("seramik", "porselen")]
+        return esle.first { a.contains($0.0) }?.1 ?? "porselen"
     }
 
     /// Yapay zekâ modeli yoksa renge göre ilk tahmin: 0 çim, 1 gri, 2 diğer, 3 ahşap, 4 su, 7 açık gri.

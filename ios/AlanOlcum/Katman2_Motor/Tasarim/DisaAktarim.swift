@@ -13,11 +13,14 @@ enum DisaAktarim {
     // MARK: - 3B sahne
 
     /// Bölgeler (eğimli zemin, doku) ve objeler; ışık ve gökyüzü dahil. Merkez yatayda ortada, en alçak zemin y = 0.
-    static func sahne(_ k: OlcumKaydi) -> SCNScene? { sahneVeKayma(k)?.0 }
+    static func sahne(_ k: OlcumKaydi, klasor: URL? = nil) -> SCNScene? { sahneVeKayma(k, klasor: klasor)?.0 }
 
     /// Sahne ve dünyadan sahneye kayma (sahne = dünya − kayma). Yürüme, bölgeye gitme ve küçük harita için.
-    static func sahneVeKayma(_ k: OlcumKaydi) -> (SCNScene, SIMD3<Float>)? {
-        let zeminler = BolgeKatmani.usdzZeminleri(k)
+    static func sahneVeKayma(_ k: OlcumKaydi, klasor: URL? = nil) -> (SCNScene, SIMD3<Float>)? {
+        // Plana oturtulmuş GPT görseli varsa zemin odur (görseldeki taş, bitki, mobilya gerçek ölçüde yerinde);
+        // yoksa çizilen bölgeler dokularıyla döşenir.
+        var zeminler = BolgeKatmani.usdzZeminleri(k)
+        if let klasor, let g = gptZemini(k, klasor: klasor) { zeminler = [g] }
         let objeler: [USDZDisa.Obje] = (k.objeler ?? []).compactMap { o in
             Bundle.main.url(forResource: Kutuphane.eskiAdlar[o.tur] ?? o.tur, withExtension: "usdz").map {
                 USDZDisa.Obje(dosya: $0, konum: SIMD3<Float>(Float(o.x), Float(o.y), Float(o.z)), aciDerece: Float(o.aci), boy: Float(o.boy))
@@ -43,14 +46,42 @@ enum DisaAktarim {
         ortam.light?.type = .ambient
         ortam.light?.intensity = 350
         s.rootNode.addChildNode(ortam)
+        // Çevre: alanın dışı çim, ufka kadar
+        let zeminDisi = SCNNode(geometry: SCNFloor())
+        if let f = zeminDisi.geometry as? SCNFloor {
+            f.reflectivity = 0
+            f.firstMaterial?.diffuse.contents = UIColor(red: 0.42, green: 0.55, blue: 0.32, alpha: 1)
+            f.firstMaterial?.lightingModel = .lambert
+        }
+        zeminDisi.position = SCNVector3(0, -0.02, 0)
+        s.rootNode.addChildNode(zeminDisi)
         return (s, kayma)
+    }
+
+    /// GPT görselinin plana düzeltilmiş hali, ölçülen sınırın şeklinde ve kotunda bir zemin olarak.
+    static func gptZemini(_ k: OlcumKaydi, klasor: URL) -> USDZDisa.Zemin? {
+        guard let d = PlanGorseliMotoru.duzelt(k, klasor: klasor, enUzun: 1400) else { return nil }
+        let e = Bolge.Eksen(sinir: k.sinir)
+        let sinir = Bolge.saatTersi(k.sinir.map { e.plana($0.x, $0.z) })
+        let ucgen = Kesim.ucgenle(sinir)
+        guard ucgen.count >= 3 else { return nil }
+        let zemin = BolgeKatmani.zemin(k)
+        let gx = max(d.maxx - d.minx, 1e-6), gy = max(d.maxy - d.miny, 1e-6)
+        var konum: [SIMD3<Float>] = [], uv: [SIMD2<Float>] = [], dizin: [UInt32] = []
+        for p in ucgen {
+            let w = e.dunyaya(p)
+            konum.append(SIMD3<Float>(Float(w.x), Float(zemin.deger(w.x, w.z) + 0.005), Float(w.z)))
+            uv.append(SIMD2<Float>(Float((p.x - d.minx) / gx), Float((d.maxy - p.y) / gy)))
+            dizin.append(UInt32(dizin.count))
+        }
+        return USDZDisa.Zemin(konum: konum, uv: uv, dizin: dizin, doku: d.gorsel)
     }
 
     // MARK: - OBJ (SketchUp / Blender)
 
     /// OBJ + MTL + dokular tek ZIP. SketchUp: Dosya → İçe aktar → OBJ.
-    static func obj(_ k: OlcumKaydi, ad: String) throws -> URL {
-        guard let s = sahne(k) else { throw NSError(domain: "AlanOlcum", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Dışa aktarılacak bölge ya da obje yok.")]) }
+    static func obj(_ k: OlcumKaydi, ad: String, klasor: URL? = nil) throws -> URL {
+        guard let s = sahne(k, klasor: klasor) else { throw NSError(domain: "AlanOlcum", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Dışa aktarılacak bölge ya da obje yok.")]) }
         let klasor = FileManager.default.temporaryDirectory.appendingPathComponent("\(ad) 3B", isDirectory: true)
         try? FileManager.default.removeItem(at: klasor)
         try FileManager.default.createDirectory(at: klasor, withIntermediateDirectories: true)

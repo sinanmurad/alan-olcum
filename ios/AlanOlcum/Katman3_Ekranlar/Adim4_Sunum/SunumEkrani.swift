@@ -52,7 +52,7 @@ struct SunumEkrani: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { kayit = try? Depo.oku(klasor) }
         .sheet(isPresented: $linkAcik) { if let k = kayit { MusteriLinkiEkrani(kayit: k) } }
-        .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k) } }
+        .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k, klasor: klasor) } }
         .sheet(item: $paylasilan) { d in PaylasimSayfasi(dosya: d.url) }
         .alert("Hata", isPresented: Binding(get: { hata != nil }, set: { if !$0 { hata = nil } })) {
             Button("Tamam", role: .cancel) {}
@@ -79,7 +79,7 @@ struct SunumEkrani: View {
     private func obj(_ k: OlcumKaydi) {
         hazirlaniyor = String(localized: "3B model hazırlanıyor…")
         Task {
-            let sonuc: Result<URL, Error> = await Task.detached { Result { try DisaAktarim.obj(k, ad: k.dosyaAdi) } }.value
+            let sonuc: Result<URL, Error> = await Task.detached { Result { try DisaAktarim.obj(k, ad: k.dosyaAdi, klasor: klasor) } }.value
             hazirlaniyor = nil
             switch sonuc {
             case .success(let u): paylasilan = PaylasimDosyasi(url: u)

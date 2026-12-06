@@ -8,6 +8,7 @@ import SwiftUI
 /// Sağ üstten OBJ (SketchUp, Blender) olarak dışa aktarılır.
 struct TasarimUcBoyut: View {
     let kayit: OlcumKaydi
+    var klasor: URL? = nil
     @Environment(\.dismiss) private var kapat
     @State private var sahne: SCNScene?
     @State private var hata: String?
@@ -123,7 +124,8 @@ struct TasarimUcBoyut: View {
         }
         .task {
             let k = kayit
-            let sk = await Task.detached { DisaAktarim.sahneVeKayma(k) }.value
+            let kl = klasor
+            let sk = await Task.detached { DisaAktarim.sahneVeKayma(k, klasor: kl) }.value
             guard let (s, ky) = sk else { hata = String(localized: "Gösterilecek bölge ya da obje yok. Önce 2 · Proje'de bölge çiz."); return }
             let (a, b) = s.rootNode.boundingBox
             let mn = SIMD3<Float>(Float(a.x), Float(a.y), Float(a.z)), mx = SIMD3<Float>(Float(b.x), Float(b.y), Float(b.z))
@@ -212,9 +214,10 @@ struct TasarimUcBoyut: View {
     private func objPaylas() {
         hazirlaniyor = true
         let k = kayit
+        let kl = klasor
         Task {
             let sonuc: Result<URL, Error> = await Task.detached {
-                Result { try DisaAktarim.obj(k, ad: k.dosyaAdi) }
+                Result { try DisaAktarim.obj(k, ad: k.dosyaAdi, klasor: kl) }
             }.value
             hazirlaniyor = false
             switch sonuc {
