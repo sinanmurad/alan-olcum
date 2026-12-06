@@ -56,7 +56,7 @@ struct OlcumDetay: View {
                 }
                 if let kn = k.kotNoktalari, !kn.isEmpty {
                     Section {
-                        ForEach(kn, id: \.ad) { n in satir(n.ad, Zemin.kotMetni(n.kot)) }
+                        ForEach(kn, id: \.ad) { n in satir(n.ad, n.kot.map { Zemin.kotMetni($0) } ?? "—") }
                             .onDelete { kotSil($0) }
                     } header: {
                         Text("Elle kot noktaları")
