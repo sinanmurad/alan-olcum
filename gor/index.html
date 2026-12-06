@@ -49,8 +49,10 @@ const $ = id => document.getElementById(id);
 const tl = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
 
 async function oku() {
-  const h = location.hash.slice(1);
+  // Biçim: #<sıkıştırılmış JSON>[.<GPT görseli JPEG>] (ikisi de base64url)
+  const [h, g] = location.hash.slice(1).split('.');
   if (!h) throw new Error('Link eksik.');
+  GORSEL = g ? 'data:image/jpeg;base64,' + g.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((g.length + 3) % 4) : null;
   const b64 = h.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((h.length + 3) % 4);
   const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   // Uygulama ham DEFLATE yazar; olur da başlıklı (zlib) gelirse onu da dene
@@ -63,7 +65,7 @@ async function oku() {
   throw new Error('Link çözülemedi.');
 }
 
-let V;
+let V, GORSEL = null;
 try { V = await oku(); } catch (e) {
   document.body.innerHTML = '<div class="hata">Tasarım açılamadı. Linkin tamamını kopyaladığından emin ol.<br><small>' + e.message + '</small></div>';
   throw e;
@@ -159,6 +161,25 @@ await Promise.all(bolgeler.map(async (b, i) => {
   }
 }));
 
+// ---- GPT görseli: plana oturtulmuş tasarım, ölçülen sınırın içine döşenir (bölgelerin üstünde, ışıktan bağımsız)
+if (GORSEL && V.g) {
+  const tx = await new Promise(r => new THREE.TextureLoader().load(GORSEL, r, undefined, () => r(null)));
+  if (tx) {
+    tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+    const [x0, y0, x1, y1] = V.g, gx = Math.max(x1 - x0, 1e-6), gy = Math.max(y1 - y0, 1e-6);
+    const geo = new THREE.ShapeGeometry(sekil(S));
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i) + mx, py = pos.getY(i) + my;      // şekil yerelinden plana
+      uv.setXY(i, (px - x0) / gx, (py - y0) / gy);              // v yukarı = görselin üstü (maxy)
+    }
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tx }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.003 * (bolgeler.length + 2);
+    scene.add(m);
+  }
+}
+
 // ---- Objeler (basit modeller, gerçek boyda)
 const mat = c => new THREE.MeshLambertMaterial({ color: c });
 function obje(o) {
@@ -242,6 +263,7 @@ if (V.t) {
 
 // ---- Küçük harita
 const H = $('harita'), hg = H.getContext('2d');
+const haritaGorsel = GORSEL ? Object.assign(new Image(), { src: GORSEL }) : null;
 function harita() {
   const W = H.width, pay = 18;
   const s = (W - 2 * pay) / boy;
@@ -250,6 +272,10 @@ function harita() {
   const yolu = c => { hg.beginPath(); c.forEach((p, i) => { const q = e(p); i ? hg.lineTo(q[0], q[1]) : hg.moveTo(q[0], q[1]); }); hg.closePath(); };
   yolu(S); hg.fillStyle = '#e4e0d6'; hg.fill();
   bolgeler.forEach(b => { yolu(b.p); hg.fillStyle = b.renk || '#999'; hg.fill(); });
+  if (haritaGorsel && haritaGorsel.complete && V.g) {   // küçük haritada da GPT görseli
+    const a0 = e([V.g[0], V.g[3]]), a1 = e([V.g[2], V.g[1]]);
+    hg.save(); yolu(S); hg.clip(); hg.drawImage(haritaGorsel, a0[0], a0[1], a1[0] - a0[0], a1[1] - a0[1]); hg.restore();
+  }
   yolu(S); hg.strokeStyle = '#2f8f55'; hg.lineWidth = 4; hg.stroke();
   // kamera konumu ve bakış yönü
   const cx = W / 2 + camera.position.x * s, cy = W / 2 + camera.position.z * s;

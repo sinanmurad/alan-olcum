@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// Müşteriye tek link: telefonunun tarayıcısında 3B bahçede gezer (kuşbakışı, içinde yürü, bölgeye git, küçük harita),
-/// istenirse teklifi de görür. Uygulama gerekmez; veri linkin içinde, hiçbir sunucuya yüklenmez.
+/// istenirse teklifi de görür. GPT görseli de (küçültülmüş) linkin içindedir. Uygulama gerekmez; veri hiçbir sunucuya yüklenmez.
 struct MusteriLinkiEkrani: View {
     let kayit: OlcumKaydi
+    var klasor: URL? = nil
     @Environment(\.dismiss) private var kapat
     @Environment(\.openURL) private var ac
     @State private var fiyatli = true
     @State private var kopyalandi = false
 
-    private var link: URL? { MusteriLinki.link(kayit, fiyatli: fiyatli) }
+    @State private var link: URL?
+    @State private var hazirlaniyor = true
 
     var body: some View {
         NavigationStack {
@@ -33,6 +35,8 @@ struct MusteriLinkiEkrani: View {
                     } footer: {
                         Text("Link tasarımın kendisini taşır; sonradan değiştirirsen yeni link gönder.")
                     }
+                } else if hazirlaniyor {
+                    HStack { ProgressView(); Text("Link hazırlanıyor…").foregroundStyle(.secondary) }
                 } else {
                     Text("Link hazırlanamadı.").foregroundStyle(.secondary)
                 }
@@ -40,6 +44,13 @@ struct MusteriLinkiEkrani: View {
             .navigationTitle("Müşteriye link")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Kapat") { kapat() } } }
+            .task(id: fiyatli) {
+                hazirlaniyor = true
+                kopyalandi = false
+                let k = kayit, kl = klasor, f = fiyatli
+                link = await Task.detached { MusteriLinki.link(k, fiyatli: f, klasor: kl) }.value
+                hazirlaniyor = false
+            }
         }
     }
 }

@@ -121,8 +121,17 @@ enum DisaAktarim {
         }
         try obj.write(to: hedef.appendingPathComponent("\(ad).obj"), atomically: true, encoding: .utf8)
         try mtl.write(to: hedef.appendingPathComponent("\(ad).mtl"), atomically: true, encoding: .utf8)
-        let oku = "SketchUp: Dosya > İçe aktar > OBJ. Seçenekler: birim Metre, 'Y ve Z eksenlerini değiştir' işaretli.\n" +
+        // Ağaç, bitki, mobilya modelleriyle tam sahne: USDZ (Blender, Reality Composer, iPhone'da Hızlı Bakış/AR açar)
+        var tamSahne = false
+        if let klasor, let (sahne, _) = sahneVeKayma(k, klasor: klasor) {
+            sahne.rootNode.childNode(withName: "cevre", recursively: false)?.removeFromParentNode()
+            tamSahne = sahne.write(to: hedef.appendingPathComponent("\(ad) sahne.usdz"), options: nil, delegate: nil, progressHandler: nil)
+        }
+        var oku = "SketchUp: Dosya > İçe aktar > OBJ. Seçenekler: birim Metre, 'Y ve Z eksenlerini değiştir' işaretli.\n" +
             "Blender / 3ds Max: doğrudan içe aktar. Dokular (PNG) aynı klasörde durmalı.\n"
+        if tamSahne {
+            oku += "'\(ad) sahne.usdz': zemin + ağaç/bitki/mobilya modelleriyle tam sahne. Blender (Dosya > İçe aktar > USD) ve iPhone'da doğrudan açılır.\n"
+        }
         try oku.write(to: hedef.appendingPathComponent("BENIOKU.txt"), atomically: true, encoding: .utf8)
         return try Depo.zip(hedef)
     }

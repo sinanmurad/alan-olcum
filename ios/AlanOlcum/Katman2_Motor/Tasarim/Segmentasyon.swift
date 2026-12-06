@@ -71,7 +71,15 @@ enum Segmentasyon {
         case "flower", "potted plant", "plant", "plant-other", "bush", "tree", "leaves", "moss", "straw": return ("malc", nil)
         case "stone", "rock": return ("beyaz_cakil", nil)
         case "pavement", "road", "platform", "rug", "floor (other)", "floor (stone)", "floor (tile)", "floor (marble)": return ("porselen", nil)
-        default: return nil
+        default:
+            // Etiket adları modele göre "-merged" / "-other" ekli gelebilir: köke bak
+            let a = ad.lowercased()
+            if ["tree", "bush", "plant", "flower", "leaves", "moss"].contains(where: { a.contains($0) }) { return ("malc", nil) }
+            if a.contains("grass") { return ("cim_rulo", nil) }
+            if a.contains("dirt") { return ("toprak", nil) }
+            if a.contains("gravel") || a.contains("rock") || a.contains("stone") { return ("beyaz_cakil", nil) }
+            if a.contains("pavement") || a.contains("floor") { return ("porselen", nil) }
+            return nil
         }
     }
 }

@@ -51,7 +51,7 @@ struct SunumEkrani: View {
         .navigationTitle("4 · Sunum")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { kayit = try? Depo.oku(klasor) }
-        .sheet(isPresented: $linkAcik) { if let k = kayit { MusteriLinkiEkrani(kayit: k) } }
+        .sheet(isPresented: $linkAcik) { if let k = kayit { MusteriLinkiEkrani(kayit: k, klasor: klasor) } }
         .sheet(isPresented: $ucBoyut) { if let k = kayit { TasarimUcBoyut(kayit: k, klasor: klasor) } }
         .sheet(item: $paylasilan) { d in PaylasimSayfasi(dosya: d.url) }
         .alert("Hata", isPresented: Binding(get: { hata != nil }, set: { if !$0 { hata = nil } })) {

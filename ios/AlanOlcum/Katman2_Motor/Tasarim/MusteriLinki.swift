@@ -1,5 +1,6 @@
 import AlanCekirdek
 import Foundation
+import UIKit
 
 /// KATMAN 2 · Müşteriye link: tasarım (sınır, bölgeler, malzemeler, objeler, isteğe bağlı teklif) sıkıştırılıp
 /// linkin # kısmına yazılır. Link GitHub Pages'teki görüntüleyiciyi açar (`gor/`): sunucu yok, veri hiçbir yere yüklenmez.
@@ -7,7 +8,7 @@ import Foundation
 enum MusteriLinki {
     static let adres = "https://sinanmurad.github.io/alan-olcum/gor/"
 
-    static func link(_ k: OlcumKaydi, fiyatli: Bool) -> URL? {
+    static func link(_ k: OlcumKaydi, fiyatli: Bool, klasor: URL? = nil) -> URL? {
         let e = Bolge.Eksen(sinir: k.sinir)
         let o = k.olcekKatsayisi ?? 1
         func r(_ v: Double) -> Double { (v * 100).rounded() / 100 }
@@ -51,11 +52,37 @@ enum MusteriLinki {
                 "ara": oz.araToplam, "isc": oz.iscilik, "kdv": oz.kdv, "top": oz.genelToplam, "kdvY": kdv,
             ]
         }
+        // GPT görseli plana oturtulmuşsa: küçültülmüş JPEG linkin sonuna ("." ile) eklenir, görüntüleyici sınırın içine döşer.
+        var gorselEki = ""
+        if let klasor, let d = PlanGorseliMotoru.duzelt(k, klasor: klasor, enUzun: 900),
+           let jpg = kucukJPEG(d.gorsel) {
+            veri["g"] = [r(d.minx * o), r(d.miny * o), r(d.maxx * o), r(d.maxy * o)]
+            gorselEki = "." + b64url(jpg)
+        }
         guard let json = try? JSONSerialization.data(withJSONObject: veri),
               let sik = try? (json as NSData).compressed(using: .zlib) as Data else { return nil }
-        let b64 = sik.base64EncodedString()
+        return URL(string: adres + "#" + b64url(sik) + gorselEki)
+    }
+
+    static func b64url(_ d: Data) -> String {
+        d.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-        return URL(string: adres + "#" + b64)
+    }
+
+    /// WhatsApp mesaj sınırına (65 bin karakter) rahat sığsın: ~40 bin karakteri geçmeyen en iyi boy/kalite.
+    static func kucukJPEG(_ g: CGImage) -> Data? {
+        for (kenar, kalite) in [(640.0, 0.6), (512.0, 0.55), (420.0, 0.5), (340.0, 0.45), (260.0, 0.4)] {
+            let o = min(1, kenar / Double(max(g.width, g.height)))
+            let boyut = CGSize(width: max(1, (Double(g.width) * o).rounded()), height: max(1, (Double(g.height) * o).rounded()))
+            let bicim = UIGraphicsImageRendererFormat()
+            bicim.scale = 1
+            bicim.opaque = true
+            let kucuk = UIGraphicsImageRenderer(size: boyut, format: bicim).image { _ in
+                UIImage(cgImage: g).draw(in: CGRect(origin: .zero, size: boyut))
+            }
+            if let d = kucuk.jpegData(compressionQuality: kalite), d.count * 4 / 3 < 30_000 { return d }
+        }
+        return nil
     }
 
     /// Görüntüleyicinin çizeceği basit obje türü.
