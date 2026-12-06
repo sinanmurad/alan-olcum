@@ -157,7 +157,7 @@ final class OlcumModeli: NSObject, ObservableObject, ARSessionDelegate {
         case .sinir:
             if noktalar.isEmpty { return String(localized: "Sınırın ilk köşesini işaretle (zemine).") }
             return kapanacak ? String(localized: "İlk noktaya geldin: bas, şekil kapansın.") : String(localized: "Sonraki köşeye git. Kapatmak için ilk noktaya dön.")
-        case .kot: return String(localized: "Zeminin inip çıktığı yerleri işaretle (çukur, tümsek, basamak, rögar).")
+        case .kot: return String(localized: "Kot otomatik: alanın içinde yavaşça yürü, telefon eğimi ve basamakları kendisi toplar. Elle nokta isteğe bağlı (rögar, basamak ucu); saksı, masa gibi şeylerin üstüne işaretleme. Bitince Kaydet.")
         }
     }
 
