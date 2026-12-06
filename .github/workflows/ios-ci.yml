@@ -21,6 +21,11 @@ jobs:
           mkdir -p /tmp/uk && cp ci/usdz_kontrol.swift /tmp/uk/main.swift
           swiftc /tmp/uk/main.swift ios/AlanOlcum/Konsept/USDZDisa.swift -o /tmp/uk/k
           /tmp/uk/k ios/AlanOlcum/Kaynaklar/Kutuphane/ph_bank.usdz
+      - name: Bölütleme modelini indir ve sına
+        run: |
+          bash ci/model_indir.sh
+          mkdir -p /tmp/mk && cp ci/model_kontrol.swift /tmp/mk/main.swift && swiftc /tmp/mk/main.swift -o /tmp/mk/k
+          /tmp/mk/k ios/AlanOlcum/Kaynaklar/Model/DETRResnet50SemanticSegmentationF16.mlpackage
       - name: Xcode projesini üret
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Derle (imzasız, gerçek cihaz hedefi)
@@ -41,3 +46,4 @@ jobs:
             test -f "$APP/$d.jpg" || { echo "EKSİK DOKU: $d.jpg"; exit 1; }
           done
           echo "Tüm malzeme dokuları uygulamada"
+          test -d "$APP/DETRResnet50SemanticSegmentationF16.mlmodelc" && echo "Bölütleme modeli uygulamada"

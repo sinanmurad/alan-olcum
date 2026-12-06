@@ -16,6 +16,7 @@ workflows:
     scripts:
       - name: Xcode projesini üret
         script: |
+          bash ci/model_indir.sh
           brew install xcodegen
           cd ios
           sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"/" project.yml

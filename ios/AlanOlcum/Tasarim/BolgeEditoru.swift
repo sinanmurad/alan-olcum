@@ -460,38 +460,64 @@ struct BolgeEditoru: View {
         oneriyor = true
         defer { oneriyor = false }
         let objeler = k.objeler ?? []
-        let sonuc: [([[Double]], Int)] = await Task.detached {
+        let sonuc: [([[Double]], String, String?)] = await Task.detached {
             let gorsel = KonseptTemizleme.temiz(ham, kamera: foto.kamera, objeler: objeler)
             guard let ornek = PikselOrnekleyici(gorsel, enBoy: 640) else { return [] }
-            let renkler: [Kumeleme.Renk?] = ag.hucreler.map { h in
+            let uvler: [(Double, Double)?] = ag.hucreler.map { h in
                 guard let (u, v) = foto.kamera.portreUV(h), (0...1).contains(u), (0...1).contains(v) else { return nil }
-                return ornek.renk(u: u, v: v)
+                return (u, v)
             }
-            let merkezler = Kumeleme.kOrtalama(renkler.compactMap { $0 }, k: 6).merkezler
-            var kumeler: [Int: Set<[Int]>] = [:]
-            for (n, r) in renkler.enumerated() {
-                guard let r, let e = merkezler.indices.min(by: { ((r - merkezler[$0]) * (r - merkezler[$0])).sum() < ((r - merkezler[$1]) * (r - merkezler[$1])).sum() }) else { continue }
-                let ij = ag.hucreIndeksleri[n]
-                kumeler[e, default: []].insert([ij.0, ij.1])
+            let renkler: [Kumeleme.Renk?] = uvler.map { $0.map { ornek.renk(u: $0.0, v: $0.1) } }
+            var kumeler: [String: Set<[Int]>] = [:]
+            if let harita = Segmentasyon.calistir(gorsel) {
+                // Yapay zekâ: her hücrenin ne olduğu (çim, döşeme, toprak…); zemin olmayanlar atlanır.
+                for (n, uv) in uvler.enumerated() {
+                    guard let uv, let ad = harita.ad(u: uv.0, v: uv.1), let sec = Segmentasyon.malzeme(ad) else { continue }
+                    let m = sec.0
+                    var r = sec.1
+                    if m == "porselen", let c = renkler[n] { r = BolgeEditoru.porselenRengi(c) }
+                    let ij = ag.hucreIndeksleri[n]
+                    kumeler["\(m)|\(r ?? "")", default: []].insert([ij.0, ij.1])
+                }
+            } else {
+                // Model yoksa: renk kümeleri
+                let merkezler = Kumeleme.kOrtalama(renkler.compactMap { $0 }, k: 6).merkezler
+                let esle: [Int: (String, String?)] = [0: ("cim_rulo", nil), 1: ("porselen", String(localized: "Antrasit")), 2: ("malc", nil),
+                                                      3: ("deck_mese", nil), 4: ("beton", nil), 7: ("porselen", String(localized: "Açık gri"))]
+                for (n, r) in renkler.enumerated() {
+                    guard let r, let e = merkezler.indices.min(by: { ((r - merkezler[$0]) * (r - merkezler[$0])).sum() < ((r - merkezler[$1]) * (r - merkezler[$1])).sum() }) else { continue }
+                    let (m, rr) = esle[MetrajEkrani.tahminSirasi(merkezler[e])] ?? ("porselen", nil)
+                    let ij = ag.hucreIndeksleri[n]
+                    kumeler["\(m)|\(rr ?? "")", default: []].insert([ij.0, ij.1])
+                }
             }
-            var l: [([[Double]], Int)] = []
-            for (e, h) in kumeler {
+            var l: [([[Double]], String, String?)] = []
+            for (anahtar, h) in kumeler {
+                let parca = anahtar.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
                 for c in Bolge.hucrelerdenCokgen(h, h: ag.hucreBoyu) where Bolge.alan(c) > 0.4 {
-                    l.append((c.map { [$0.x, $0.y] }, MetrajEkrani.tahminSirasi(merkezler[e])))
+                    l.append((c.map { [$0.x, $0.y] }, parca[0], parca.count > 1 && !parca[1].isEmpty ? parca[1] : nil))
                 }
             }
             return l.sorted { Bolge.alan($0.0.map { ($0[0], $0[1]) }) > Bolge.alan($1.0.map { ($0[0], $0[1]) }) }
         }.value
         guard var kk = kayit, !sonuc.isEmpty else { bilgi = String(localized: "Konseptte ayırt edilebilir zemin bölgesi bulunamadı."); return }
-        let esle: [Int: (String, String?)] = [0: ("cim_rulo", nil), 1: ("porselen", String(localized: "Antrasit")), 2: ("malc", nil),
-                                              3: ("deck_mese", nil), 4: ("beton", nil), 7: ("porselen", String(localized: "Açık gri"))]
-        for (n, t) in sonuc {
-            let (m, r) = esle[t] ?? ("porselen", nil)
+        for (n, m, r) in sonuc {
             kk.bolgeler = (kk.bolgeler ?? []) + [.init(id: UUID().uuidString, malzeme: m, noktalar: n, renk: r)]
         }
         kayit = kk
         kaydet()
         bilgi = String(localized: "Konseptten önerilen bölge:") + " \(sonuc.count). " + String(localized: "Her birine dokunup malzemesini ve köşelerini kontrol et.")
+    }
+}
+
+extension BolgeEditoru {
+    /// Döşeme rengini konseptteki ortalama renge göre seç.
+    static func porselenRengi(_ c: Kumeleme.Renk) -> String {
+        let p = (c.x + c.y + c.z) / 3
+        if c.x > c.z * 1.12 && p > 0.4 { return String(localized: "Bej") }
+        if p > 0.62 { return String(localized: "Açık gri") }
+        if p < 0.33 { return String(localized: "Antrasit") }
+        return String(localized: "Orta gri")
     }
 }
 
