@@ -74,7 +74,7 @@ final class BolgeTests: XCTestCase {
         // 45° merdiven kenarlı üçgen: sadeleşince birkaç köşe kalır, alan korunur
         var c: [Bolge.N2] = [(0, 0), (5, 0)]
         for k in 0..<10 { c.append((5 - Double(k) * 0.5, Double(k) * 0.5 + 0.5)); c.append((5 - Double(k + 1) * 0.5, Double(k) * 0.5 + 0.5)) }
-        let s = Bolge.sadelestir(c, tolerans: 0.3)
+        let s = Bolge.sadelestir(c, tolerans: 0.4)   // basamak sapması 0,35 m
         XCTAssertLessThanOrEqual(s.count, 5)
         XCTAssertEqual(Bolge.alan(s), Bolge.alan(c), accuracy: 1.0)
     }

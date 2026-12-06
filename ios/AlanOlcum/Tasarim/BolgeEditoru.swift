@@ -372,7 +372,7 @@ struct BolgeEditoru: View {
             if b.noktalar.count > 8 {
                 Button {
                     guard let e = eksen else { return }
-                    let p = Bolge.sadelestir(plan(b), tolerans: 0.15)
+                    let p = Bolge.sadelestir(plan(b), tolerans: 0.22)
                     degistir(b.id) { $0.noktalar = p.map { let w = e.dunyaya($0); return [w.x, w.z] } }
                 } label: { Label("Köşeleri sadeleştir (\(b.noktalar.count) köşe)", systemImage: "wand.and.rays") }
             }
@@ -551,7 +551,7 @@ extension BolgeEditoru {
             for idx in etiket.indices where etiket[idx] == e { hucre.insert([idx % w, idx / w]) }
             let (m, r) = ayir(anahtarlar[e])
             for c in Bolge.hucrelerdenCokgen(hucre, h: h) where Bolge.alan(c) >= 0.75 {
-                let p = Bolge.sadelestir(c.map { (x0 + $0.x, y0 + $0.y) }, tolerans: 0.18)
+                let p = Bolge.sadelestir(c.map { (x0 + $0.x, y0 + $0.y) }, tolerans: 0.22)
                 l.append((p, m, r))
             }
         }
