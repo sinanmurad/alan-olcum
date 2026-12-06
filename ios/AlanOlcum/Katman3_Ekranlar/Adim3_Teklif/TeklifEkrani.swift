@@ -128,7 +128,10 @@ struct TeklifEkrani: View {
     private func pdfPaylas() {
         odak = nil
         let k = try? Depo.oku(klasor)
-        let konsept = k?.konseptler?.first { $0.foto == fotoAdi }.flatMap { UIImage(contentsOfFile: klasor.appendingPathComponent($0.etkinDosya).path) }
+        // Teklife eklenecek görsel: plana oturtulmuş GPT görseli; yoksa çizilen projenin ölçülü planı
+        var konsept: UIImage?
+        if let g = k?.planGorseli { konsept = UIImage(contentsOfFile: klasor.appendingPathComponent(g.dosya).path) }
+        if konsept == nil, let k, !(k.bolgeler ?? []).isEmpty { konsept = DisaAktarim.planGorseli(k, kalemler: kalemler) }
         let veri = TeklifPDF.olustur(firma: firmaAdi, iletisim: firmaIletisim, musteri: musteri, proje: k?.ad ?? "",
                                      kalemler: kalemler, ozet: ozet, iscilikYuzde: iscilikYuzde, kdvYuzde: kdvYuzde,
                                      gecerlilik: gecerlilik, konsept: konsept)
@@ -197,7 +200,7 @@ enum TeklifPDF {
             tabloSatiri(String(localized: "GENEL TOPLAM"), "", "", TeklifEkrani.para(ozet.genelToplam), kalin: true)
             y += 16
             yeniSayfaGerekirse(60)
-            y += yaz(String(localized: "Miktarlar sahada telefonla yapılan ölçümden ve konsept görselinden hesaplanmıştır; uygulama öncesi kesin keşifle güncellenebilir.")
+            y += yaz(String(localized: "Miktarlar sahada telefonla yapılan ölçümden (halihazır) ve bu ölçüye çizilen projeden hesaplanmıştır; uygulama öncesi kesin keşifle güncellenebilir.")
                      + " " + String(localized: "Teklif geçerlilik süresi:") + " \(gecerlilik) " + String(localized: "gün."),
                      .systemFont(ofSize: 9), .darkGray)
         }

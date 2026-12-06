@@ -122,7 +122,34 @@ struct OlcumKaydi: Codable {
     var bolgeler: [KayitliBolge]? = nil
     /// Kuşbakışı tasarım görseli (GPT vb.): dosya ve sınır köşelerinin görseldeki yeri (0…1, P1…Pn sırasıyla).
     var planGorseli: PlanGorseli? = nil
+    /// Halihazır: sahadaki mevcut ögeler (kalacak ağaç, duvar, rögar, kapı…); noktalar dünya [x, z].
+    var mevcut: [KayitliMevcut]? = nil
+    /// Altyapı seçimleri (zemin hazırlığı, drenaj, sulama, aydınlatma, hafriyat hedef kotu).
+    var altyapi: AltyapiKaydi? = nil
+    /// GPT'nin görselle verdiği malzeme listesi (bitki, donatı adetleri vb.).
+    var gptMalzemeleri: [GptKalem]? = nil
     var koordinat = "ARKit dünya: metre, Y yukarı"
+
+    struct KayitliMevcut: Codable, Identifiable {
+        var id: String
+        var tur: String
+        var noktalar: [[Double]]
+        var not: String? = nil
+    }
+
+    struct AltyapiKaydi: Codable, Equatable {
+        var zeminHazirligi = true
+        var drenaj = true
+        var sulama = true
+        var aydinlatma = true
+        var hedefKot: Double? = nil
+    }
+
+    struct GptKalem: Codable, Equatable {
+        var ad: String
+        var miktar: Double
+        var birim: String
+    }
 
     struct PlanGorseli: Codable {
         var dosya: String

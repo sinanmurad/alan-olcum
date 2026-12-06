@@ -42,7 +42,7 @@ enum MusteriLinki {
         veri["f"] = firma
         if fiyatli {
             let fiyat = TeklifEkrani.kayitliFiyatlar()
-            let kalemler = BolgeEditoru.kalemler(k).map { var x = $0; x.birimFiyat = fiyat[$0.ad] ?? 0; return x }
+            let kalemler = ProjeHesap.kalemler(k).map { var x = $0; x.birimFiyat = fiyat[$0.ad] ?? 0; return x }
             let isc = UserDefaults.standard.object(forKey: "iscilikYuzde") as? Double ?? 0
             let kdv = UserDefaults.standard.object(forKey: "kdvYuzde") as? Double ?? 20
             let oz = Teklif.ozet(kalemler, iscilikYuzde: isc, kdvYuzde: kdv)

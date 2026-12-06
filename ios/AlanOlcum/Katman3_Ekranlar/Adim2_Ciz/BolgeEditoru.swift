@@ -2,7 +2,8 @@ import AlanCekirdek
 import SwiftUI
 import UIKit
 
-/// ADIM 2 · Çiz. Plan ekranı doldurur; altta 4 büyük araç: Zemin, Alan çiz, Yol çiz, Fotoğrafta.
+/// ADIM 2 · Proje. Halihazırın üstüne çizim; plan ekranı doldurur, altta 4 büyük araç: Zemin, Alan çiz, Yol çiz, GPT görseli.
+/// Halihazırdaki mevcut ögeler (ağaç, duvar, rögar…) planda gri işaretle görünür.
 /// Çizimin geometrisi Katman 0'da (`Cizim`, `Metraj`); bu ekran yalnızca dokunuşu alır ve gösterir.
 struct BolgeEditoru: View {
     let klasor: URL
@@ -14,13 +15,12 @@ struct BolgeEditoru: View {
     @State private var gecmis: [[OlcumKaydi.KayitliBolge]] = []
     @State private var koseDuzenle = false
     @State private var ayrintiAcik = false
-    @State private var fotoAcik = false
+    @State private var gptAcik = false
+    @State private var cikarBekliyor = false
     @State private var hesapliyor = false
-    @State private var bekleyenFoto: FotoCizimEkrani.Sonuc?
     @State private var olcuGiris = false
     @State private var planAlti: PlanGorseliMotoru.Duzeltilmis?
     @State private var planAltiGoster = true
-    @State private var gorselEkle = false
     @State private var olcuMetni = ""
     @State private var olcuHedef: String?            // nil: çizilecek yolun genişliği; dolu: o yol bölgesi
     @State private var secili: String?
@@ -64,7 +64,7 @@ struct BolgeEditoru: View {
             if bolgeler.isEmpty { return String(localized: "1 · \"Zemin\"e bas, ana zemini seç (ör. karo).  2 · Sonra yol ve alan çiz.") }
             if koseDuzenle { return String(localized: "Sarı köşeleri sürükle. Bitince \"Tamam\".") }
             if secili != nil { return String(localized: "Seçili bölge: alttan malzemesini değiştir ya da sil.") }
-            return String(localized: "Alan çiz · Yol çiz · Fotoğrafta işaretle. Bölgeye dokun: seç.")
+            return String(localized: "Alan çiz · Yol çiz · GPT görseli. Bölgeye dokun: seç.")
         }
     }
 
@@ -75,8 +75,7 @@ struct BolgeEditoru: View {
             } label: { aracEtiket("Zemin", "square.fill", secili: false) }
             arac("Alan çiz", "pencil.tip", .kement)
             arac("Yol çiz", "road.lanes", .yol)
-            Button { secili = nil; mod = .bos; fotoAcik = true } label: { aracEtiket("Fotoğrafta", "photo", secili: false) }
-                .disabled((kayit?.fotograflar ?? []).isEmpty)
+            Button { secili = nil; mod = .bos; gptAcik = true } label: { aracEtiket("GPT görseli", "sparkles", secili: false) }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -180,12 +179,8 @@ struct BolgeEditoru: View {
                     if bos > 0.05 { Text(String(format: String(localized: "Boş kalan: %.2f m²"), bos)).font(.caption).foregroundStyle(.orange) }
                 }
                 Spacer()
-                NavigationLink {
-                    TeklifEkrani(klasor: klasor, fotoAdi: kayit?.fotograflar?.first?.ad ?? "", baslangic: teklifKalemleri)
-                } label: {
-                    Label("3 · Teklif", systemImage: "turkishlirasign.circle.fill").font(.headline)
-                }
-                .buttonStyle(.borderedProminent)
+                let toplam = alanlar.prefix(bolgeler.count).reduce(0, +)
+                Text(String(format: String(localized: "Döşenen: %.2f m²"), toplam)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
         }
@@ -222,11 +217,6 @@ struct BolgeEditoru: View {
                 Button { geriAl() } label: { Image(systemName: "arrow.uturn.backward") }
                     .disabled(gecmis.isEmpty)
                 digerMenusu
-                if !bolgeler.isEmpty {
-                    NavigationLink {
-                        TeklifEkrani(klasor: klasor, fotoAdi: kayit?.fotograflar?.first?.ad ?? "", baslangic: teklifKalemleri)
-                    } label: { Text("Teklif ›").bold() }
-                }
             }
         }
         .onAppear { kayit = try? Depo.oku(klasor) }
@@ -248,19 +238,12 @@ struct BolgeEditoru: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .fullScreenCover(isPresented: $gorselEkle, onDismiss: { kayit = try? Depo.oku(klasor) }) {
-            if let k = kayit { PlanGorseliEkrani(klasor: klasor, kayit: k) { gorselEkle = false } }
-        }
-        .fullScreenCover(isPresented: $fotoAcik, onDismiss: {
-            // Kapak tamamen kapandıktan sonra: malzeme seçici ya da uyarı ancak o zaman açılabilir
-            if let s = bekleyenFoto { bekleyenFoto = nil; Task { await fotodanEkle(s) } }
+        .sheet(isPresented: $gptAcik, onDismiss: {
+            // GPT ekranında görsel oturtulmuş ya da liste alınmış olabilir: kaydı yeniden oku
+            kayit = try? Depo.oku(klasor)
+            if cikarBekliyor { cikarBekliyor = false; Task { await gorseldenOner() } }
         }) {
-            if let k = kayit {
-                FotoCizimEkrani(klasor: klasor, kayit: k) { sonuc in
-                    bekleyenFoto = sonuc
-                    fotoAcik = false
-                }
-            }
+            GptGorselEkrani(klasor: klasor) { cikarBekliyor = true }
         }
         .confirmationDialog("Tüm bölgeler silinsin mi?", isPresented: $tumunuSil, titleVisibility: .visible) {
             Button("Hepsini sil", role: .destructive) {
@@ -426,29 +409,6 @@ struct BolgeEditoru: View {
         if let id = olcuHedef { yolGenislikAyarla(id, cm / 100) } else { yolGenislik = min(max(cm / 100, 0.2), 10) }
     }
 
-    // MARK: - Fotoğrafta işaretleme → plan bölgesi
-
-    private func fotodanEkle(_ s: FotoCizimEkrani.Sonuc) async {
-        guard let k = kayit, let foto = k.fotograflar?.first(where: { $0.ad == s.foto }) else { return }
-        hesapliyor = true
-        defer { hesapliyor = false }
-        let sinir = sinirPlan
-        let parcalar = await Task.detached { () -> [[Bolge.N2]] in
-            let eksen = Bolge.Eksen(sinir: k.sinir)
-            let zemin = BolgeKatmani.zemin(k)
-            let kamera = foto.kamera
-            return Cizim.fotodan(sinir: sinir, uv: { p in
-                let w = eksen.dunyaya(p)
-                return kamera.portreUV(Nokta(w.x, zemin.deger(w.x, w.z), w.z))
-            }, isaretli: { u, v in s.isaretli(u, v) })
-        }.value
-        guard !parcalar.isEmpty else {
-            bilgi = String(localized: "İşaretlediğin yer ölçülen alanın içine düşmedi. Yeşil çizginin içinde işaretle.")
-            return
-        }
-        yeniParcalar(parcalar, varsayilan: s.firca ? "kilit_parke" : sonMalzeme)
-    }
-
     /// Çizimden çıkan parçaları ekler; hepsi seçili olur ve malzeme seçici açılır.
     private func yeniParcalar(_ parcalar: [[Bolge.N2]], varsayilan: String, yol: ([Bolge.N2], Double)? = nil) {
         guard var k = kayit, let e = eksen else { return }
@@ -531,6 +491,23 @@ struct BolgeEditoru: View {
                 ctx.stroke(p, with: .color(Color(red: bd.renk.0, green: bd.renk.1, blue: bd.renk.2)), lineWidth: 3)
             }
             ctx.stroke(p, with: .color(b.id == secili ? .yellow : .black.opacity(0.35)), lineWidth: b.id == secili ? 2.5 : 1)
+        }
+        // Halihazırdaki mevcut ögeler (değişmez, referans): gri
+        if let e = eksen {
+            for m in kayit?.mevcut ?? [] {
+                guard let t = MevcutTur(rawValue: m.tur) else { continue }
+                let n = m.noktalar.filter { $0.count == 2 }.map { d.ekran(e.plana($0[0], $0[1])) }
+                guard let ilk = n.first else { continue }
+                if t.cizgi, n.count >= 2 {
+                    var y = Path(); y.addLines(n)
+                    ctx.stroke(y, with: .color(Color(white: 0.3)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                } else {
+                    ctx.fill(Path(ellipseIn: CGRect(x: ilk.x - 11, y: ilk.y - 11, width: 22, height: 22)), with: .color(.white.opacity(0.85)))
+                    var g = ctx.resolve(Image(systemName: t.simge))
+                    g.shading = .color(Color(white: 0.25))
+                    ctx.draw(g, in: CGRect(x: ilk.x - 7, y: ilk.y - 7, width: 14, height: 14))
+                }
+            }
         }
         // Donatı (obje) işaretleri: ağaç/bitki yeşil, aydınlatma sarı, diğerleri kahverengi
         if let e = eksen {
@@ -758,6 +735,16 @@ struct BolgeEditoru: View {
         let s = sinirPlan, b = bolgeler.map(plan)
         let o = kayit?.olcekKatsayisi ?? 1
         let a = await Task.detached { Bolge.gorunurAlanlar(sinir: s, bolgeler: b).map { $0 * o * o } }.value
+        // Görünen alanı 0,05 m²'nin altında kalan kırıntılar (tamamen örtülmüş ya da sınır dışı) kendiliğinden silinir
+        let liste = bolgeler
+        if a.count >= liste.count, var k = kayit, liste.indices.contains(where: { a[$0] < 0.05 }) {
+            let kalan = liste.indices.filter { a[$0] >= 0.05 }.map { liste[$0] }
+            kayitAl()
+            k.bolgeler = kalan
+            kayit = k
+            kaydet()
+            return                                  // alan anahtarı değişti: hesap yeniden çalışır
+        }
         alanlar = a
     }
 
@@ -779,25 +766,11 @@ struct BolgeEditoru: View {
                     Button(role: .destructive) { donatiKaldir() } label: { Label("Otomatik donatıları kaldır", systemImage: "minus.circle") }
                 }
             }
-            Section("Tasarım görseli (GPT, kuşbakışı)") {
-                Button { gorselEkle = true } label: {
-                    Label(kayit?.planGorseli == nil ? "Görseli plana oturt" : "Görseli değiştir / köşeleri yeniden eşle", systemImage: "photo.on.rectangle.angled")
-                }
-                if planAlti != nil {
-                    Button { planAltiGoster.toggle() } label: {
-                        Label(planAltiGoster ? "Görseli gizle" : "Görseli göster", systemImage: planAltiGoster ? "eye.slash" : "eye")
-                    }
-                    Button { Task { await gorseldenOner() } } label: { Label("Görselden bölgeleri çıkar (yapay zekâ)", systemImage: "wand.and.stars") }
+            if planAlti != nil {
+                Button { planAltiGoster.toggle() } label: {
+                    Label(planAltiGoster ? "GPT görselini gizle" : "GPT görselini göster", systemImage: planAltiGoster ? "eye.slash" : "eye")
                 }
             }
-            let fotolar = (kayit?.konseptler ?? []).map(\.foto)
-            if !fotolar.isEmpty {
-                Menu {
-                    ForEach(fotolar, id: \.self) { f in Button(f) { Task { await konseptOner(f) } } }
-                } label: { Label("Konsept görselinden öner (yapay zekâ)", systemImage: "wand.and.stars") }
-            }
-            Button { ucBoyut = true } label: { Label("3B görünüm", systemImage: "cube") }
-                .disabled(bolgeler.isEmpty)
             Button(role: .destructive) { tumunuSil = true } label: { Label("Tüm bölgeleri sil", systemImage: "trash") }
                 .disabled(bolgeler.isEmpty)
         } label: {
@@ -883,11 +856,6 @@ struct BolgeEditoru: View {
 
     // MARK: - Metraj kalemleri
 
-    private var teklifKalemleri: [Teklif.Kalem] {
-        guard let k = kayit else { return [] }
-        return Self.kalemler(k, alanlar: alanlar)
-    }
-
     /// Kayıttaki bölgelerden teklif kalemleri (Katman 0 `Metraj`). `alanlar` yoksa görünen alanlar burada hesaplanır.
     nonisolated static func kalemler(_ k: OlcumKaydi, alanlar hazir: [Double]? = nil) -> [Teklif.Kalem] {
         let bolgeler = k.bolgeler ?? []
@@ -905,27 +873,6 @@ struct BolgeEditoru: View {
                                yanYuzAdi: String(localized: "Yükseltilmiş yatak / basamak yan yüzü"), adet: String(localized: "adet"))
     }
 
-    // MARK: - Konsept görselinden öneri
-
-    /// Konsept görselindeki renk bölgelerini (fotoğrafın gördüğü zemin hücreleri) plana bölge olarak çıkarır.
-    private func konseptOner(_ fotoAdi: String) async {
-        guard let k = kayit, let foto = k.fotograflar?.first(where: { $0.ad == fotoAdi }),
-              let kons = k.konseptler?.first(where: { $0.foto == fotoAdi }),
-              let ham = UIImage(contentsOfFile: klasor.appendingPathComponent(kons.etkinDosya).path)?.cgImage,
-              k.kapali else { bilgi = String(localized: "Bu fotoğraf için konsept ya da kapalı sınır yok."); return }
-        oneriyor = true
-        defer { oneriyor = false }
-        let sonuc = await Task.detached { BolgeEditoru.oneriler(k: k, ham: ham, foto: foto) }.value
-        guard var kk = kayit, let e = eksen, !sonuc.isEmpty else { bilgi = String(localized: "Konseptte ayırt edilebilir zemin bölgesi bulunamadı."); return }
-        kayitAl()
-        for (p, m, r) in sonuc {
-            let n = p.map { q -> [Double] in let w = e.dunyaya(q); return [w.x, w.z] }
-            kk.bolgeler = (kk.bolgeler ?? []) + [.init(id: UUID().uuidString, malzeme: m, noktalar: n, renk: r)]
-        }
-        kayit = kk
-        kaydet()
-        bilgi = String(localized: "Konseptten önerilen bölge:") + " \(sonuc.count). " + String(localized: "Her birine dokunup malzemesini ve köşelerini kontrol et.")
-    }
 }
 
 extension BolgeEditoru {
@@ -975,7 +922,7 @@ extension BolgeEditoru {
             for (n, r) in renkKume.enumerated() {
                 let uzak: [Double] = merkezler.map { m in let dd = r - m; return (dd * dd).sum() }
                 guard let e = uzak.indices.min(by: { uzak[$0] < uzak[$1] }) else { continue }
-                let t = MetrajEkrani.tahminSirasi(merkezler[e])
+                let t = BolgeEditoru.tahminSirasi(merkezler[e])
                 etiket[renkHucre[n]] = dizin(esle[t] ?? "porselen|" + porselenRengi(merkezler[e]))
             }
         }
@@ -999,6 +946,17 @@ extension BolgeEditoru {
             }
         }
         return l
+    }
+
+    /// Yapay zekâ modeli yoksa renge göre ilk tahmin: 0 çim, 1 gri, 2 diğer, 3 ahşap, 4 su, 7 açık gri.
+    static func tahminSirasi(_ r: Kumeleme.Renk) -> Int {
+        let (R, G, B) = (r.x, r.y, r.z)
+        if G > R * 1.12 && G > B * 1.12 { return 0 }
+        if B > R * 1.15 && B > G * 1.0 { return 4 }
+        if R > G * 1.15 && G > B * 1.1 { return 3 }
+        let parlak = (R + G + B) / 3
+        if abs(R - G) < 0.06 && abs(G - B) < 0.08 { return parlak > 0.55 ? 7 : 1 }
+        return 2
     }
 
     /// Döşeme rengini konseptteki ortalama renge göre seç.

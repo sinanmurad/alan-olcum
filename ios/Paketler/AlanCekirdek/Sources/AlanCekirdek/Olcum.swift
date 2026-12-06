@@ -188,4 +188,9 @@ public enum Bicim {
     }
 
     public static func metrekare(_ m2: Double) -> String { String(format: "%.2f m²", m2) }
+
+    /// Miktar: tam sayıysa ondalıksız, değilse iki hane.
+    public static func sayi(_ v: Double) -> String {
+        abs(v - v.rounded()) < 0.005 ? String(Int(v.rounded())) : String(format: "%.2f", v)
+    }
 }

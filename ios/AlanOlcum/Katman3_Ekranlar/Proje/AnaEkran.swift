@@ -25,7 +25,7 @@ struct AnaEkran: View {
                         .font(.headline)
                 }
             } footer: {
-                Text("Her proje 3 adım: 1 Ölç (köşeleri işaretle, kotlar otomatik) → 2 Çiz (zemin, yol, alan) → 3 Teklif (metraj ve PDF). Ölçerken birkaç fotoğraf çek: sonra fotoğrafın üstünde de işaretleyebilirsin.")
+                Text("Her proje 4 adım: 1 Halihazır (köşeler, kotlar otomatik, mevcut ağaç/duvar/rögar) → 2 Proje (peyzaj ölçünün üstüne) → 3 Altyapı (zemin hazırlığı, drenaj, sulama, aydınlatma) → 4 Sunum (teklif, müşteriye link, PDF/DXF). Ölçerken birkaç fotoğraf çek: belge olarak planda yerinde durur.")
             }
 
             Section("Kayıtlı ölçümler") {
@@ -41,7 +41,7 @@ struct AnaEkran: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(t.ad).font(.headline)
                                 Text(t.ozet).font(.subheadline).foregroundStyle(.secondary)
-                                Text("1 Ölç · 2 Çiz · 3 Teklif").font(.caption).foregroundStyle(.green)
+                                Text("Halihazır · Proje · Altyapı · Sunum").font(.caption).foregroundStyle(.green)
                             }
                         }
                         HStack(spacing: 16) {

@@ -12,7 +12,7 @@ final class GosterimModeli: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var hazir = false
     @Published var konseptGorunur = true { didSet { gorunurlukUygula() } }
     /// ChatGPT görselini zemine yansıt (eski yöntem). Tasarım bölgesi varsa varsayılan kapalı.
-    @Published var yansitma = true { didSet { gorunurlukUygula() } }
+    @Published var yansitma = false { didSet { gorunurlukUygula() } }
     /// Sahada bölge çizimi: nil değilse çizim sürüyor (köşeler, kayıt koordinatında).
     @Published private(set) var bolgeCizim: [SIMD3<Float>]?
     /// Fotoğraf noktası (önce/sonra): seçilen fotoğraf, yön tarifi ve hizada mı.
@@ -645,9 +645,6 @@ struct SahaGosterimi: View {
                         }
                         DisclosureGroup("Görünüm: gece, büyüme") {
                             Toggle("Gece görünümü (lambalar yanar)", isOn: $m.gece).font(.footnote)
-                            if !m.konseptliFotolar.isEmpty {
-                                Toggle("Eski yöntem: konsepti zemine yansıt (deneysel)", isOn: $m.yansitma).font(.footnote)
-                            }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(m.yil == 0 ? "Bitkiler: dikim günü" : "Bitkiler: \(Int(m.yil)) yıl sonra (tahmini)").font(.footnote)
                                 Slider(value: $m.yil, in: 0...5, step: 1)
