@@ -97,3 +97,30 @@ final class AkisTests: XCTestCase {
         XCTAssertEqual(k[2].miktar, 1.8, accuracy: 1e-9)
     }
 }
+
+final class HomografiTests: XCTestCase {
+    func testPlanGorselEslemesi() {
+        // Gerçek H ile üretilen "eğik kuşbakışı" görsel köşeleri; geri bulunmalı
+        let gercek: [Double] = [0.12, 0.03, 0.08, -0.02, -0.15, 0.85, 0.01, 0.04]
+        func uygula(_ p: Kesim.N2) -> Kesim.N2 {
+            let w = gercek[6] * p.x + gercek[7] * p.y + 1
+            return ((gercek[0] * p.x + gercek[1] * p.y + gercek[2]) / w, (gercek[3] * p.x + gercek[4] * p.y + gercek[5]) / w)
+        }
+        let plan: [Kesim.N2] = [(0.3, 0), (4.56, 0), (4.0, 4.3), (0.55, 3.75), (0.7, 1.55), (0, 1.35)]
+        let uv = plan.map(uygula)
+        guard let H = Homografi(plan, uv) else { return XCTFail("çözülmedi") }
+        XCTAssertLessThan(H.hata(plan, uv), 1e-6)
+        let q = H.uygula((2, 2))!, b = uygula((2, 2))
+        XCTAssertEqual(q.x, b.x, accuracy: 1e-6)
+        XCTAssertEqual(q.y, b.y, accuracy: 1e-6)
+        // Ters yön de kurulur
+        guard let T = Homografi(uv, plan) else { return XCTFail() }
+        let p = T.uygula(b)!
+        XCTAssertEqual(p.x, 2, accuracy: 1e-6)
+        XCTAssertEqual(p.y, 2, accuracy: 1e-6)
+    }
+
+    func testAzNoktaReddedilir() {
+        XCTAssertNil(Homografi([(0, 0), (1, 0), (1, 1)], [(0, 0), (1, 0), (1, 1)]))
+    }
+}

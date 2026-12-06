@@ -18,6 +18,9 @@ struct BolgeEditoru: View {
     @State private var hesapliyor = false
     @State private var bekleyenFoto: FotoCizimEkrani.Sonuc?
     @State private var olcuGiris = false
+    @State private var planAlti: PlanGorseliMotoru.Duzeltilmis?
+    @State private var planAltiGoster = true
+    @State private var gorselEkle = false
     @State private var olcuMetni = ""
     @State private var olcuHedef: String?            // nil: çizilecek yolun genişliği; dolu: o yol bölgesi
     @State private var secili: String?
@@ -227,6 +230,7 @@ struct BolgeEditoru: View {
             }
         }
         .onAppear { kayit = try? Depo.oku(klasor) }
+        .task(id: kayit?.planGorseli?.koseler.description ?? "") { await altligiHazirla() }
         .task(id: suruklenen == nil ? alanAnahtari : "surukleniyor") { if suruklenen == nil { await alanlariHesapla() } }
         .sheet(isPresented: $malzemeAcik, onDismiss: { yeniler = []; bosDoldur = false }) {
             MalzemeSecici { m in malzemeSecildi(m); malzemeAcik = false }
@@ -243,6 +247,9 @@ struct BolgeEditoru: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { ayrintiAcik = false } } }
             }
             .presentationDetents([.medium, .large])
+        }
+        .fullScreenCover(isPresented: $gorselEkle, onDismiss: { kayit = try? Depo.oku(klasor) }) {
+            if let k = kayit { PlanGorseliEkrani(klasor: klasor, kayit: k) { gorselEkle = false } }
         }
         .fullScreenCover(isPresented: $fotoAcik, onDismiss: {
             // Kapak tamamen kapandıktan sonra: malzeme seçici ya da uyarı ancak o zaman açılabilir
@@ -325,6 +332,36 @@ struct BolgeEditoru: View {
         secili = nil
         koseDuzenle = false
         kaydet()
+    }
+
+    // MARK: - Kuşbakışı tasarım görseli
+
+    private func altligiHazirla() async {
+        guard let k = kayit, k.planGorseli != nil else { planAlti = nil; return }
+        let kl = klasor
+        planAlti = await Task.detached { PlanGorseliMotoru.duzelt(k, klasor: kl) }.value
+    }
+
+    private func gorseldenOner() async {
+        guard let k = kayit, let g = k.planGorseli, let H = PlanGorseliMotoru.esleme(k),
+              let ui = UIImage(contentsOfFile: klasor.appendingPathComponent(g.dosya).path),
+              let img = PlanGorseliMotoru.dik(ui) else { return }
+        oneriyor = true
+        defer { oneriyor = false }
+        let sonuc = await Task.detached {
+            BolgeEditoru.oneriler(k: k, gorsel: img) { p in H.uygula(p).map { ($0.x, $0.y) } }
+        }.value
+        guard var kk = kayit, let e = eksen, !sonuc.isEmpty else {
+            bilgi = String(localized: "Görselde ayırt edilebilir zemin bölgesi bulunamadı. Alan çiz / Yol çiz ile görselin üstünden geç.")
+            return
+        }
+        kayitAl()
+        kk.bolgeler = sonuc.map { (p, m, r) in
+            OlcumKaydi.KayitliBolge(id: UUID().uuidString, malzeme: m, noktalar: p.map { let w = e.dunyaya($0); return [w.x, w.z] }, renk: r)
+        }
+        kayit = kk
+        kaydet()
+        bilgi = String(localized: "Görselden çıkarılan bölge:") + " \(sonuc.count). " + String(localized: "Yanlış olanı seçip malzemesini değiştir ya da sil; Geri al ile hepsi geri döner.")
     }
 
     // MARK: - Yol genişliği (sonradan, elle yazılarak)
@@ -444,7 +481,16 @@ struct BolgeEditoru: View {
     private func ciz(_ ctx: GraphicsContext, _ d: Donusum) {
         let s = yol(sinirPlan, d)
         ctx.fill(s, with: .color(Color(white: 0.86)))                 // boş alan: açık renk
-        if bolgeler.isEmpty || (alanlar.last ?? 0) > 0.3 {
+        // Kuşbakışı tasarım görseli altlık: sınırla kırpılır, bölgeler yarı saydam üstüne çizilir
+        var bctx = ctx
+        if planAltiGoster, let a = planAlti {
+            ctx.drawLayer { l in
+                l.clip(to: s)
+                let ust = d.ekran((a.minx, a.maxy)), alt = d.ekran((a.maxx, a.miny))
+                l.draw(Image(decorative: a.gorsel, scale: 1), in: CGRect(x: ust.x, y: ust.y, width: alt.x - ust.x, height: alt.y - ust.y))
+            }
+            bctx.opacity = 0.45
+        } else if bolgeler.isEmpty || (alanlar.last ?? 0) > 0.3 {
             ctx.draw(Text("Boş alan — dokun, malzeme seç").font(.caption.weight(.semibold)).foregroundColor(.black.opacity(0.55)),
                      at: d.ekran(merkez(sinirPlan)))
         }
@@ -455,10 +501,10 @@ struct BolgeEditoru: View {
             let m = Malzemeler.malzeme(b.malzeme)
             if let (img, aralik) = DokuUretici.gorsel(m, ebat: b.ebatCm, renk: b.renk) {
                 let olcek = aralik.0 * d.s / Double(img.width)
-                ctx.fill(p, with: .tiledImage(Image(decorative: img, scale: 1), origin: d.ekran((0, 0)),
-                                              sourceRect: CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat(olcek)))
+                bctx.fill(p, with: .tiledImage(Image(decorative: img, scale: 1), origin: d.ekran((0, 0)),
+                                               sourceRect: CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat(olcek)))
             } else {
-                ctx.fill(p, with: .color(Color(DokuUretici.ortalamaRenk(m, renk: b.renk))))
+                bctx.fill(p, with: .color(Color(DokuUretici.ortalamaRenk(m, renk: b.renk))))
             }
             if (b.yukseklik ?? 0) > 0.015 { ctx.stroke(p, with: .color(.white), style: StrokeStyle(lineWidth: 4)) }
             if let bd = Malzemeler.bordur(b.bordur) {
@@ -693,6 +739,17 @@ struct BolgeEditoru: View {
                 Button { secili = nil; cizim = []; mod = .daire } label: { Label("Daire (merkeze dokun)", systemImage: "circle") }
                 Button { secili = nil; cizim = []; mod = .serbest } label: { Label("Köşe köşe çiz", systemImage: "scribble") }
             }
+            Section("Tasarım görseli (GPT, kuşbakışı)") {
+                Button { gorselEkle = true } label: {
+                    Label(kayit?.planGorseli == nil ? "Görseli plana oturt" : "Görseli değiştir / köşeleri yeniden eşle", systemImage: "photo.on.rectangle.angled")
+                }
+                if planAlti != nil {
+                    Button { planAltiGoster.toggle() } label: {
+                        Label(planAltiGoster ? "Görseli gizle" : "Görseli göster", systemImage: planAltiGoster ? "eye.slash" : "eye")
+                    }
+                    Button { Task { await gorseldenOner() } } label: { Label("Görselden bölgeleri çıkar (yapay zekâ)", systemImage: "wand.and.stars") }
+                }
+            }
             let fotolar = (kayit?.konseptler ?? []).map(\.foto)
             if !fotolar.isEmpty {
                 Menu {
@@ -836,10 +893,19 @@ extension BolgeEditoru {
     /// diğerleri sadeleştirilmiş adacıklar olarak üstüne gelir. Izgara plana hizalı, 25 cm.
     static func oneriler(k: OlcumKaydi, ham: CGImage, foto: OlcumKaydi.KayitliFoto) -> [([Bolge.N2], String, String?)] {
         let eksen = Bolge.Eksen(sinir: k.sinir)
-        let sinir = k.sinir.map { eksen.plana($0.x, $0.z) }
-        guard sinir.count >= 3 else { return [] }
         let zemin = BolgeKatmani.zemin(k)
         let gorsel = KonseptTemizleme.temiz(ham, kamera: foto.kamera, objeler: k.objeler ?? [])
+        return oneriler(k: k, gorsel: gorsel) { c in
+            let d = eksen.dunyaya(c)
+            return foto.kamera.portreUV(Nokta(d.x, zemin.deger(d.x, d.z), d.z))
+        }
+    }
+
+    /// Görselden bölge önerisi: `uv` plan noktasının görseldeki yerini verir (fotoğraf kamerası ya da kuşbakışı eşleme).
+    static func oneriler(k: OlcumKaydi, gorsel: CGImage, uv: (Bolge.N2) -> (Double, Double)?) -> [([Bolge.N2], String, String?)] {
+        let eksen = Bolge.Eksen(sinir: k.sinir)
+        let sinir = k.sinir.map { eksen.plana($0.x, $0.z) }
+        guard sinir.count >= 3 else { return [] }
         guard let ornek = PikselOrnekleyici(gorsel, enBoy: 640) else { return [] }
         let harita = Segmentasyon.calistir(gorsel)
         let h = 0.25
@@ -853,8 +919,7 @@ extension BolgeEditoru {
         for j in 0..<hh { for i in 0..<w {
             let c: Bolge.N2 = (x0 + (Double(i) + 0.5) * h, y0 + (Double(j) + 0.5) * h)
             guard Bolge.icinde(c, sinir) else { continue }
-            let d = eksen.dunyaya(c)
-            guard let (u, v) = foto.kamera.portreUV(Nokta(d.x, zemin.deger(d.x, d.z), d.z)), (0...1).contains(u), (0...1).contains(v) else { continue }
+            guard let (u, v) = uv(c), (0...1).contains(u), (0...1).contains(v) else { continue }
             let renk = ornek.renk(u: u, v: v)
             if let harita {
                 guard let ad = harita.ad(u: u, v: v), let sec = Segmentasyon.malzeme(ad) else { continue }

@@ -120,7 +120,14 @@ struct OlcumKaydi: Codable {
     var kosePayi: Double? = nil
     /// Tasarım bölgeleri (karo, çim, çakıl…).
     var bolgeler: [KayitliBolge]? = nil
+    /// Kuşbakışı tasarım görseli (GPT vb.): dosya ve sınır köşelerinin görseldeki yeri (0…1, P1…Pn sırasıyla).
+    var planGorseli: PlanGorseli? = nil
     var koordinat = "ARKit dünya: metre, Y yukarı"
+
+    struct PlanGorseli: Codable {
+        var dosya: String
+        var koseler: [[Double]]
+    }
 }
 
 enum Depo {

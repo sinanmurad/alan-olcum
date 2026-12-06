@@ -116,7 +116,7 @@ struct FotoCizimEkrani: View {
                 }
             }
             HStack {
-                if konsept != nil { Toggle("Konsepti göster", isOn: $konseptGoster).font(.subheadline) }
+                Text("Gerçek fotoğraf. GPT görseli için: ⋯ → Tasarım görseli.").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Son işareti sil") { if !izler.isEmpty { izler.removeLast() } }.disabled(izler.isEmpty)
             }
