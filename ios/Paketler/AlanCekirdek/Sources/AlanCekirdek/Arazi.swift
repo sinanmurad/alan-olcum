@@ -7,7 +7,7 @@ import Foundation
 // Tüm koordinatlar plan düzleminde (u, v) metre: P1 başlangıç, u ekseni P1→P2.
 
 public enum Arazi {
-    public struct Analiz: Equatable {
+    public struct Analiz {
         public let enAlcak: Double
         public let enYuksek: Double
         /// Ortalama eğim, yüzde (düzleme en küçük kareler uydurulur).
